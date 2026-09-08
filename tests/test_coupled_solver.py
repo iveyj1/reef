@@ -50,9 +50,37 @@ class CoupledSolverTests(unittest.TestCase):
             nominal["performance"]["evaporating_temperature_c"],
         )
 
-    def test_fails_when_required_regulating_opening_exceeds_limit(self):
+    def test_maximum_opening_regime_solves_higher_superheat(self):
+        limited_valve = IncompressibleOrificeExpansionDevice(ExpansionDeviceConfig(4.5e-7))
+        result = solve_residential_ac_coupled(
+            self.config, self.backend, limited_valve, self.solver_config
+        )
+        self.assertEqual(result["status"]["txv_regime"], "maximum_opening")
+        self.assertEqual(result["performance"]["expansion_device_opening_fraction"], 1.0)
+        self.assertGreater(result["performance"]["superheat_k"], self.config.control.superheat_k)
+        self.assertGreater(result["diagnostics"]["txv_superheat_target_error_k"], 0.0)
+        self.assertAlmostEqual(
+            result["diagnostics"]["compressor_valve_mass_flow_residual_kg_s"], 0.0, delta=1e-9
+        )
+
+    def test_minimum_opening_regime_solves_lower_superheat(self):
+        limited_valve = IncompressibleOrificeExpansionDevice(
+            ExpansionDeviceConfig(1.0e-6, minimum_opening_fraction=0.5)
+        )
+        result = solve_residential_ac_coupled(
+            self.config, self.backend, limited_valve, self.solver_config
+        )
+        self.assertEqual(result["status"]["txv_regime"], "minimum_opening")
+        self.assertEqual(result["performance"]["expansion_device_opening_fraction"], 0.5)
+        self.assertLess(result["performance"]["superheat_k"], self.config.control.superheat_k)
+        self.assertLess(result["diagnostics"]["txv_superheat_target_error_k"], 0.0)
+        self.assertAlmostEqual(
+            result["diagnostics"]["compressor_valve_mass_flow_residual_kg_s"], 0.0, delta=1e-9
+        )
+
+    def test_fails_when_limited_superheat_solution_cannot_be_bracketed(self):
         undersized_valve = IncompressibleOrificeExpansionDevice(ExpansionDeviceConfig(1.0e-8))
-        with self.assertRaisesRegex(SimulationError, "opening required.*outside configured bounds"):
+        with self.assertRaisesRegex(SimulationError, "could not bracket maximum_opening superheat"):
             solve_residential_ac_coupled(
                 self.config,
                 self.backend,

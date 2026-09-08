@@ -144,11 +144,19 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Demonstrated that indoor airflow now affects solved suction pressure.
 - Failed closed when the required regulating opening is outside valve limits.
 
-### [next] Slice 17: valve-limited superheat regimes
+### [done] Slice 17: valve-limited superheat regimes
 
-- At maximum or minimum valve opening, solve superheat rather than holding the target.
-- Add bounds preventing wet compression and enforce exact map suction applicability.
-- Report target error and active bound without silently forcing regulating behavior.
+- At maximum or minimum valve opening, solved superheat rather than forcing the target.
+- Added explicit superheat and mass-flow convergence bounds.
+- Reported target error, active regime, regulating opening requirement, and nested iteration counts.
+- Checked actual suction superheat in map models and failed closed when limited operation would violate map rating conditions.
+- Failed closed when no limited-regime root exists inside the supplied superheat bounds.
+
+### [next] Slice 18: operating matrix and continuation assessment
+
+- Sweep indoor airflow and outdoor temperature through regulating and limited regimes.
+- Check continuity, root uniqueness indicators, bracket failures, and critical/map bounds.
+- Add a versioned coupled JSON/CLI interface only after stable matrix behavior.
 
 ### [later] Validation and interface work
 

@@ -82,13 +82,15 @@ class MapCompressorModel:
         suction: RefrigerantState,
         condensing_temperature_k: float,
     ) -> CompressorOperatingPoint:
-        evaporating_temperature_c = backend.saturation_temperature(suction.pressure_pa) - 273.15
+        evaporating_temperature_k = backend.saturation_temperature(suction.pressure_pa)
+        evaporating_temperature_c = evaporating_temperature_k - 273.15
+        actual_superheat_k = suction.temperature_k - evaporating_temperature_k
         result = self.compressor_map.evaluate(
             evaporating_temperature_c,
             condensing_temperature_k - 273.15,
             self.config.speed_rev_per_s,
             refrigerant=self.refrigerant,
-            superheat_k=self.superheat_k,
+            superheat_k=actual_superheat_k,
             subcooling_k=self.subcooling_k,
         )
         refrigerant_power = result.electrical_power_w * self.power_to_refrigerant_fraction

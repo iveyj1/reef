@@ -1,7 +1,7 @@
 import unittest
 
 from reef.compressor import EfficiencyCompressorModel, MapCompressorModel
-from reef.compressor_map import load_compressor_map_json
+from reef.compressor_map import CompressorMapError, load_compressor_map_json
 from reef.config import CompressorConfig
 from reef.properties import IdealR290Backend
 
@@ -52,6 +52,22 @@ class CompressorComponentTests(unittest.TestCase):
             1215.0 / 0.013,
         )
         self.assertIsNone(result.shaft_power_w)
+
+    def test_map_model_checks_actual_suction_superheat(self):
+        compressor_map = load_compressor_map_json("tests/fixtures/synthetic_affine_compressor_map.json")
+        model = MapCompressorModel(
+            config=CompressorConfig(speed_rev_per_s=50.0, model="map"),
+            compressor_map=compressor_map,
+            refrigerant="R290",
+            superheat_k=5.0,
+            subcooling_k=3.0,
+            power_to_refrigerant_fraction=0.9,
+        )
+        off_rating_suction = self.backend.state_pt(
+            self.suction_pressure_pa, self.evaporating_temperature_k + 6.0
+        )
+        with self.assertRaisesRegex(CompressorMapError, "rating suction condition"):
+            model.evaluate(self.backend, off_rating_suction, 313.15)
 
 
 if __name__ == "__main__":

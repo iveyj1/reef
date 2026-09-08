@@ -1,10 +1,10 @@
-# v0.2 Design: Coupled Regulating-TXV Solver
+# v0.2 Design: Coupled TXV Solver
 
-Status: implemented as an experimental v0.2 API.
+Status: regulating and valve-limited regimes implemented as an experimental v0.2 API.
 
 ## Regime and equations
 
-This slice models only a TXV that can attain the configured superheat target without reaching an opening limit. The steady equations are:
+The regulating regime models a TXV that can attain the configured superheat target without reaching an opening limit. The steady equations are:
 
 ```text
 R_evap = compressor m_dot * (h_suction - h_valve_out) - evaporator UA capacity = 0
@@ -31,12 +31,12 @@ Algebraically eliminating valve opening is equivalent to solving the three equat
 
 `solve_residential_ac_coupled(config, backend, expansion_device, solver_config, ...)`
 
-`CoupledSolverConfig` requires explicit minimum and maximum evaporating temperatures. Default absolute evaporator closure tolerance is `1e-6 W`; condenser closure retains the v0.1 `1e-3 W` threshold.
+`CoupledSolverConfig` requires explicit minimum and maximum evaporating temperatures and provides explicit superheat bounds. Default closure tolerances are `1e-6 W` for evaporator duty and `1e-9 kg/s` for valve/compressor continuity; condenser closure retains the v0.1 `1e-3 W` threshold.
 
 The existing `solve_residential_ac` remains unchanged and continues to mean fixed evaporating condition. The coupled result identifies:
 
-- `status.cycle_model = coupled_regulating_txv_v0_2`;
-- `status.txv_regime = regulating`;
+- `status.cycle_model` identifies regulating or limited v0.2 closure;
+- `status.txv_regime` is `regulating`, `minimum_opening`, or `maximum_opening`;
 - solved valve mass flow, opening, and effective area;
 - component residuals, scales, iteration count, and maximum normalized residual.
 
@@ -51,7 +51,9 @@ Fail when:
 - the required opening is outside valve limits;
 - any underlying property, map, or component condition fails.
 
-The current behavior deliberately does not switch to a valve-limited superheat solution.
+If regulating opening is outside its limits, the efficiency-compressor path clamps the active valve bound and uses another bounded bisection on superheat. Each superheat trial re-solves evaporating and condensing temperatures. Failure to bracket within configured superheat limits raises `SimulationError`.
+
+Map mode fails closed instead of entering a limited regime because changing superheat would violate its exact suction rating condition and no correction model is available.
 
 ## Physical interpretation
 
@@ -63,6 +65,6 @@ The evaporator equation currently equates refrigerant duty to the existing satur
 
 The solver demonstrates conservation and component coupling. It does not validate the valve equation, effective area, UA values, or system prediction. The nominal v0.2 example uses an explicit assumed effective area solely to keep the regulating solution inside opening bounds.
 
-## Next regime work
+## Remaining regime limitations
 
-If required opening exceeds maximum, clamp at maximum and solve superheat together with evaporating and condensing temperatures. Minimum-opening behavior follows the same pattern. This requires bounds that prevent wet compression and invalid map suction conditions.
+Minimum superheat is bounded at or above zero to prevent a commanded wet suction state, but the lumped model does not calculate droplet carryover. A zero-superheat endpoint is therefore only a saturation boundary, not evidence of safe compression. Dynamic TXV hunting and transitions between regimes remain out of scope.
