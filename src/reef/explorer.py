@@ -12,6 +12,15 @@ from .simulation import solve_scenario
 
 
 @dataclass(frozen=True)
+class SweepParameterDefinition:
+    path: str
+    label: str
+    unit: str
+    valid_range: str
+    effect_scope: str = "operating_point"
+
+
+@dataclass(frozen=True)
 class SweepAxis:
     parameter: str
     values: tuple[float, ...]
@@ -90,14 +99,25 @@ class SweepResult:
         }
 
 
+def sweep_parameter_definitions() -> tuple[SweepParameterDefinition, ...]:
+    return tuple(_PARAMETER_DEFINITIONS.values())
+
+
 def available_sweep_parameters() -> tuple[str, ...]:
-    return tuple(_PARAMETER_SETTERS)
+    return tuple(_PARAMETER_DEFINITIONS)
+
+
+def get_scenario_parameter(scenario: ScenarioDefinition, parameter: str) -> float | None:
+    if parameter not in _PARAMETER_GETTERS:
+        raise ValueError(f"unsupported sweep parameter: {parameter}")
+    value = _PARAMETER_GETTERS[parameter](scenario)
+    return float(value) if value is not None else None
 
 
 def parameter_effect_scope(parameter: str) -> str:
     if parameter not in _PARAMETER_SETTERS:
         raise ValueError(f"unsupported sweep parameter: {parameter}")
-    return "inventory_only" if parameter == "charge_kg" else "operating_point"
+    return _PARAMETER_DEFINITIONS[parameter].effect_scope
 
 
 def set_scenario_parameter(
@@ -231,6 +251,25 @@ def _set_charge(scenario: ScenarioDefinition, value: float) -> ScenarioDefinitio
     return _replace_config(scenario, lambda config: replace(config, charge_kg=value))
 
 
+_PARAMETER_DEFINITIONS = {
+    definition.path: definition
+    for definition in (
+        SweepParameterDefinition("evaporator.air.inlet_dry_bulb_c", "Indoor inlet dry bulb", "°C", "finite; property limits apply"),
+        SweepParameterDefinition("evaporator.air.inlet_dewpoint_c", "Indoor inlet dewpoint", "°C", "finite and ≤ indoor dry bulb"),
+        SweepParameterDefinition("evaporator.air.airflow_m3_per_s", "Indoor airflow", "m³/s", "> 0"),
+        SweepParameterDefinition("condenser.air.inlet_dry_bulb_c", "Outdoor inlet dry bulb", "°C", "finite; property limits apply"),
+        SweepParameterDefinition("condenser.air.inlet_dewpoint_c", "Outdoor inlet dewpoint", "°C", "finite and ≤ outdoor dry bulb"),
+        SweepParameterDefinition("condenser.air.airflow_m3_per_s", "Outdoor airflow", "m³/s", "> 0"),
+        SweepParameterDefinition("evaporator.ua_w_per_k", "Evaporator UA", "W/K", "> 0"),
+        SweepParameterDefinition("condenser.ua_w_per_k", "Condenser UA", "W/K", "> 0"),
+        SweepParameterDefinition("compressor.speed_rev_per_s", "Compressor speed", "rev/s", "> 0; map limits apply"),
+        SweepParameterDefinition("control.superheat_k", "Superheat target", "K", "≥ 0"),
+        SweepParameterDefinition("control.subcooling_k", "Subcooling", "K", "≥ 0"),
+        SweepParameterDefinition("charge_kg", "Configured refrigerant charge", "kg", "≥ 0", "inventory_only"),
+    )
+}
+
+
 _PARAMETER_SETTERS: dict[str, Callable[[ScenarioDefinition, float], ScenarioDefinition]] = {
     "evaporator.air.inlet_dry_bulb_c": lambda scenario, value: _set_evaporator_air(scenario, "inlet_dry_bulb_c", value),
     "evaporator.air.inlet_dewpoint_c": lambda scenario, value: _set_evaporator_air(scenario, "inlet_dewpoint_c", value),
@@ -244,6 +283,22 @@ _PARAMETER_SETTERS: dict[str, Callable[[ScenarioDefinition, float], ScenarioDefi
     "control.superheat_k": lambda scenario, value: _set_control(scenario, "superheat_k", value),
     "control.subcooling_k": lambda scenario, value: _set_control(scenario, "subcooling_k", value),
     "charge_kg": _set_charge,
+}
+
+
+_PARAMETER_GETTERS: dict[str, Callable[[ScenarioDefinition], float | None]] = {
+    "evaporator.air.inlet_dry_bulb_c": lambda scenario: scenario.config.evaporator.air.inlet_dry_bulb_c,
+    "evaporator.air.inlet_dewpoint_c": lambda scenario: scenario.config.evaporator.air.inlet_dewpoint_c,
+    "evaporator.air.airflow_m3_per_s": lambda scenario: scenario.config.evaporator.air.airflow_m3_per_s,
+    "condenser.air.inlet_dry_bulb_c": lambda scenario: scenario.config.condenser.air.inlet_dry_bulb_c,
+    "condenser.air.inlet_dewpoint_c": lambda scenario: scenario.config.condenser.air.inlet_dewpoint_c,
+    "condenser.air.airflow_m3_per_s": lambda scenario: scenario.config.condenser.air.airflow_m3_per_s,
+    "evaporator.ua_w_per_k": lambda scenario: scenario.config.evaporator.ua_w_per_k,
+    "condenser.ua_w_per_k": lambda scenario: scenario.config.condenser.ua_w_per_k,
+    "compressor.speed_rev_per_s": lambda scenario: scenario.config.compressor.speed_rev_per_s,
+    "control.superheat_k": lambda scenario: scenario.config.control.superheat_k,
+    "control.subcooling_k": lambda scenario: scenario.config.control.subcooling_k,
+    "charge_kg": lambda scenario: scenario.config.charge_kg,
 }
 
 

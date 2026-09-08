@@ -6,8 +6,10 @@ from reef import (
     SweepAxis,
     apply_faults,
     load_scenario_json,
+    get_scenario_parameter,
     parameter_effect_scope,
     run_sweep,
+    sweep_parameter_definitions,
     solve_scenario,
 )
 
@@ -103,6 +105,16 @@ class ScenarioExplorerTests(unittest.TestCase):
             changed["inventory"]["nominal_unallocated_charge_after_receiver_kg"],
             baseline["inventory"]["nominal_unallocated_charge_after_receiver_kg"],
         )
+
+    def test_parameter_metadata_and_getter_expose_units_and_scope(self):
+        definitions = {item.path: item for item in sweep_parameter_definitions()}
+        outdoor = definitions["condenser.air.inlet_dry_bulb_c"]
+        self.assertEqual(outdoor.unit, "°C")
+        self.assertEqual(
+            get_scenario_parameter(self.fixed, outdoor.path),
+            self.fixed.config.condenser.air.inlet_dry_bulb_c,
+        )
+        self.assertEqual(definitions["charge_kg"].effect_scope, "inventory_only")
 
     def test_unknown_and_incompatible_faults_fail_closed(self):
         with self.assertRaisesRegex(ValueError, "unsupported sweep parameter"):

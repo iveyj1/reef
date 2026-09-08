@@ -37,10 +37,41 @@ class WebScenarioExplorerTests(unittest.TestCase):
             "condenser.air.airflow_m3_per_s",
         )
 
+    def test_two_axis_request_and_baseline_override(self):
+        response = execute_sweep_request(
+            self.application,
+            {
+                "axes": [
+                    {"parameter": "condenser.air.inlet_dry_bulb_c", "values": [30.0, 35.0]},
+                    {"parameter": "condenser.air.airflow_m3_per_s", "values": [0.8, 1.0]},
+                ],
+                "overrides": {"condenser.ua_w_per_k": 900.0},
+            },
+        )
+        self.assertEqual(response["baseline"]["point_count"], 4)
+        self.assertEqual(len(response["baseline"]["axes"]), 2)
+        self.assertEqual(response["applied_overrides"], {"condenser.ua_w_per_k": 900.0})
+        self.assertIsNone(response["modified"])
+
+    def test_duplicate_axes_fail_closed(self):
+        with self.assertRaisesRegex(ValueError, "distinct parameters"):
+            execute_sweep_request(
+                self.application,
+                {
+                    "axes": [
+                        {"parameter": "condenser.air.inlet_dry_bulb_c", "values": [30.0]},
+                        {"parameter": "condenser.air.inlet_dry_bulb_c", "values": [35.0]},
+                    ]
+                },
+            )
+
     def test_options_expose_charge_as_inventory_only(self):
         options = application_options(self.application)
         charge = next(item for item in options["parameters"] if item["path"] == "charge_kg")
         self.assertEqual(charge["effect_scope"], "inventory_only")
+        self.assertEqual(charge["unit"], "kg")
+        self.assertEqual(charge["valid_range"], "≥ 0")
+        self.assertEqual(charge["baseline_value"], self.application.scenario.config.charge_kg)
         self.assertFalse(options["validation_claim_allowed"])
 
     def test_local_http_page_api_and_request_limit(self):
@@ -53,6 +84,8 @@ class WebScenarioExplorerTests(unittest.TestCase):
                 page = response.read().decode("utf-8")
             self.assertIn("Reef Steady-State Scenario Explorer", page)
             self.assertIn("Run sweep", page)
+            self.assertIn("Baseline inputs", page)
+            self.assertIn("Enable axis 2", page)
             self.assertIn("Charge changes affect inventory only", page)
 
             with urlopen(base + "/api/options", timeout=5) as response:

@@ -13,9 +13,10 @@ from .compressor_map import CompressorMap, load_compressor_map_json
 from .explorer import (
     FaultDefinition,
     SweepAxis,
-    available_sweep_parameters,
-    parameter_effect_scope,
+    get_scenario_parameter,
     run_sweep,
+    set_scenario_parameter,
+    sweep_parameter_definitions,
 )
 from .io import ScenarioDefinition, load_scenario_json
 from .properties import CoolPropBackend, IdealR290Backend, RefrigerantBackend
@@ -24,14 +25,14 @@ MAX_REQUEST_BYTES = 65_536
 MAX_SWEEP_POINTS = 101
 
 FAULT_OPTIONS = {
-    "condenser_airflow_remaining_fraction": "Condenser airflow remaining fraction",
-    "condenser_ua_remaining_fraction": "Condenser UA remaining fraction",
-    "evaporator_airflow_remaining_fraction": "Evaporator airflow remaining fraction",
-    "evaporator_ua_remaining_fraction": "Evaporator UA remaining fraction",
-    "compressor_isentropic_efficiency_multiplier": "Compressor isentropic-efficiency multiplier",
-    "compressor_volumetric_efficiency_multiplier": "Compressor volumetric-efficiency multiplier",
-    "txv_stuck_opening_fraction": "TXV stuck opening fraction",
-    "refrigerant_charge_override_kg": "Refrigerant charge override (inventory only)",
+    "condenser_airflow_remaining_fraction": ("Condenser airflow restriction", "fraction remaining, (0, 1]"),
+    "condenser_ua_remaining_fraction": ("Condenser UA degradation", "fraction remaining, (0, 1]"),
+    "evaporator_airflow_remaining_fraction": ("Evaporator airflow restriction", "fraction remaining, (0, 1]"),
+    "evaporator_ua_remaining_fraction": ("Evaporator UA degradation", "fraction remaining, (0, 1]"),
+    "compressor_isentropic_efficiency_multiplier": ("Compressor isentropic-efficiency degradation", "multiplier, (0, 1]"),
+    "compressor_volumetric_efficiency_multiplier": ("Compressor volumetric-efficiency degradation", "multiplier, (0, 1]"),
+    "txv_stuck_opening_fraction": ("TXV stuck opening", "opening fraction, [0, 1]"),
+    "refrigerant_charge_override_kg": ("Refrigerant charge override (inventory only)", "absolute charge, kg"),
 }
 
 
@@ -44,15 +45,31 @@ class WebApplication:
 
 
 def execute_sweep_request(application: WebApplication, payload: dict[str, Any]) -> dict[str, Any]:
-    parameter = payload.get("parameter")
-    values = payload.get("values")
-    if not isinstance(parameter, str) or not isinstance(values, list):
-        raise ValueError("request requires string parameter and numeric values array")
-    if not 1 <= len(values) <= MAX_SWEEP_POINTS:
-        raise ValueError(f"sweep must contain 1 to {MAX_SWEEP_POINTS} points")
-    if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in values):
-        raise ValueError("all sweep values must be numbers")
-    axis = SweepAxis(parameter, tuple(float(value) for value in values))
+    axes_payload = payload.get("axes")
+    if axes_payload is None and "parameter" in payload:  # initial UI/API compatibility
+        axes_payload = [{"parameter": payload.get("parameter"), "values": payload.get("values")}]
+    if not isinstance(axes_payload, list) or not 1 <= len(axes_payload) <= 2:
+        raise ValueError("request requires one or two sweep axes")
+    axes = tuple(_parse_axis(axis) for axis in axes_payload)
+    if len({axis.parameter for axis in axes}) != len(axes):
+        raise ValueError("sweep axes must use distinct parameters")
+    point_count = 1
+    for axis in axes:
+        point_count *= len(axis.values)
+    if point_count > MAX_SWEEP_POINTS:
+        raise ValueError(f"combined sweep must contain at most {MAX_SWEEP_POINTS} points")
+
+    scenario = application.scenario
+    overrides_payload = payload.get("overrides", {})
+    if not isinstance(overrides_payload, dict):
+        raise ValueError("overrides must be an object")
+    applied_overrides: dict[str, float] = {}
+    for parameter, value in overrides_payload.items():
+        if not isinstance(parameter, str) or isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("override keys and values must be parameter names and numbers")
+        numeric_value = float(value)
+        scenario = set_scenario_parameter(scenario, parameter, numeric_value)
+        applied_overrides[parameter] = numeric_value
 
     fault_payload = payload.get("fault")
     faults: tuple[FaultDefinition, ...] = ()
@@ -69,29 +86,64 @@ def execute_sweep_request(application: WebApplication, payload: dict[str, Any]) 
         "compressor_map": application.compressor_map,
         "map_power_to_refrigerant_fraction": application.map_power_to_refrigerant_fraction,
     }
-    baseline = run_sweep(application.scenario, application.backend, (axis,), **common)
+    baseline = run_sweep(scenario, application.backend, axes, **common)
     modified = (
-        run_sweep(application.scenario, application.backend, (axis,), faults=faults, **common)
+        run_sweep(scenario, application.backend, axes, faults=faults, **common)
         if faults
         else None
     )
     return {
         "steady_state_independent_points": True,
         "validation_claim_allowed": False,
+        "applied_overrides": applied_overrides,
         "baseline": baseline.to_dict(),
         "modified": modified.to_dict() if modified is not None else None,
     }
 
 
+def _parse_axis(payload: Any) -> SweepAxis:
+    if not isinstance(payload, dict):
+        raise ValueError("each sweep axis must be an object")
+    parameter = payload.get("parameter")
+    values = payload.get("values")
+    if not isinstance(parameter, str) or not isinstance(values, list):
+        raise ValueError("each axis requires string parameter and numeric values array")
+    if not 1 <= len(values) <= MAX_SWEEP_POINTS:
+        raise ValueError(f"each sweep axis must contain 1 to {MAX_SWEEP_POINTS} points")
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in values):
+        raise ValueError("all sweep values must be numbers")
+    return SweepAxis(parameter, tuple(float(value) for value in values))
+
+
 def application_options(application: WebApplication) -> dict[str, Any]:
+    definitions = sweep_parameter_definitions()
     return {
         "cycle_model": application.scenario.cycle_model,
         "backend": application.backend.name,
         "parameters": [
-            {"path": parameter, "effect_scope": parameter_effect_scope(parameter)}
-            for parameter in available_sweep_parameters()
+            {
+                "path": definition.path,
+                "label": definition.label,
+                "unit": definition.unit,
+                "valid_range": definition.valid_range,
+                "effect_scope": definition.effect_scope,
+                "baseline_value": get_scenario_parameter(application.scenario, definition.path),
+                "provenance": "loaded scenario input",
+                "validation_status": "unvalidated model input",
+            }
+            for definition in definitions
         ],
-        "faults": [{"kind": kind, "label": label} for kind, label in FAULT_OPTIONS.items()],
+        "faults": [
+            {"kind": kind, "label": details[0], "value_guidance": details[1]}
+            for kind, details in FAULT_OPTIONS.items()
+        ],
+        "model_assumptions": [
+            "Independent steady-state points; no transient or thermostat cycling",
+            "R290 CoolProp properties required for engineering screening",
+            "Charge affects inventory reporting only",
+            "Faults are parameter transformations, not diagnoses",
+            "Coupled valve effective area and flow law are not validated",
+        ],
         "maximum_sweep_points": MAX_SWEEP_POINTS,
         "validation_claim_allowed": False,
     }

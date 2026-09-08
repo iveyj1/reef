@@ -234,12 +234,18 @@ Goal: provide an honest simulation and what-if interface for ambient and paramet
 - Added complete JSON and flattened CSV downloads.
 - Kept calculations in the tested scenario explorer API and enforced request/route limits.
 
-### [next] Slice 28: parameter visibility and two-axis UI
+### [done] Slice 28: parameter visibility and two-axis UI
 
-- Show the loaded baseline component/control parameters and provenance assumptions.
-- Add controlled baseline parameter editing without unrestricted object mutation.
-- Add two-axis heatmap/table support using the existing two-dimensional sweep API.
-- Improve unit labels and fault-specific value guidance.
+- Shows loaded baseline component/control parameters, units, effect scope, provenance, and model assumptions.
+- Adds approved baseline overrides without unrestricted object mutation.
+- Adds two-axis request support and baseline/fault capacity heatmaps over the existing Cartesian API.
+- Adds human-readable parameter labels and fault-specific value guidance.
+
+### [next] Slice 29: engineering-limit views and cycle diagrams
+
+- Add explicit equipment-limit warnings for pressure ratio, discharge temperature, critical proximity, minimum superheat, valve saturation, condenser rejection failure, and possible coil freezing.
+- Render selected-point P–h and T–s cycle diagrams from reported state coordinates.
+- Add pressure, air-side condition, and residual summary cards.
 
 ### [later] Preview acceptance and schema
 

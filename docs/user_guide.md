@@ -263,7 +263,7 @@ After installation, launch:
 reef-web examples/coupled_v0_2.json
 ```
 
-The browser interface provides an ambient/parameter sweep, optional parameterized fault, baseline-versus-fault plots, a point table, complete selected-point details, and JSON/CSV downloads. Failed points remain visible in the table. Available plots include capacity, compressor input, COP, and evaporating/condensing temperatures.
+The browser interface shows the loaded baseline parameters with units, effect scope, and provenance. Approved values may be edited before running one- or two-axis ambient/parameter sweeps. It also provides an optional parameterized fault, baseline-versus-fault plots, two-axis capacity heatmaps, a point table, complete selected-point details, and JSON/CSV downloads. Failed points remain visible. One-axis plots include capacity, compressor input, COP, and evaporating/condensing temperatures.
 
 Useful alternatives:
 
