@@ -182,11 +182,19 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Kept dictionary conversion at the existing JSON reporting boundary.
 - Removed coupled solver dependence on the private v0.1 evaporator function without changing equations or outputs.
 
-### [next] Slice 22: refrigerant cycle and condenser-solver boundary
+### [done] Slice 22: refrigerant cycle and condenser-solver boundary
 
-- Extract cycle-at-condensing-condition evaluation into a typed result.
-- Move bounded condenser root solving out of the v0.1 reporting solver.
-- Remove the remaining coupled solver imports of private v0.1 solver functions.
+- Extracted cycle-at-condensing-condition evaluation into a frozen typed result.
+- Moved bounded condenser root solving into the shared cycle module.
+- Moved `SimulationError` to a shared error boundary.
+- Removed all coupled solver imports of private v0.1 implementation functions except the public fixed-suction solve used for final reporting.
+- Preserved condenser equations, bounds, tolerances, errors, and JSON outputs.
+
+### [next] Slice 23: reporting and inventory separation
+
+- Stop re-running the fixed-suction solver solely to assemble coupled output.
+- Extract shared operating-point reporting and inventory boundaries.
+- Introduce typed top-level internal results while retaining result schema 1.0.
 
 ### [later] Validation and interface work
 

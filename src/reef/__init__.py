@@ -19,6 +19,7 @@ from .config import (
     SimulationConfig,
 )
 from .coupled_solver import CoupledSolverConfig, solve_residential_ac_coupled
+from .errors import SimulationError
 from .expansion_device import (
     ExpansionDeviceConfig,
     ExpansionDeviceOperatingPoint,
@@ -33,7 +34,7 @@ from .io import (
     scenario_from_mapping,
 )
 from .properties import CoolPropBackend, IdealR290Backend
-from .solver import SimulationError, solve_residential_ac
+from .solver import solve_residential_ac
 from .validation import compare_to_envelope, load_validation_fixture
 
 __all__ = [

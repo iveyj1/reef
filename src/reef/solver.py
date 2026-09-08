@@ -1,21 +1,17 @@
 from __future__ import annotations
 
-from math import isfinite
 from typing import Any
 
-from .compressor import CompressorModel, build_compressor_model
+from .compressor import build_compressor_model
 from .compressor_map import CompressorMap
 from .config import SimulationConfig
+from .cycle import evaluate_cycle_at_condensing_temperature, solve_condensing_temperature
+from .errors import SimulationError
 from .heat_exchangers import (
-    condenser_heat_transfer_capacity_w,
     evaluate_condenser_air,
     evaluate_evaporator_air,
 )
 from .properties import RefrigerantBackend, RefrigerantState
-
-
-class SimulationError(RuntimeError):
-    pass
 
 
 def solve_residential_ac(
@@ -34,18 +30,18 @@ def solve_residential_ac(
     t_evap = backend.saturation_temperature(p_evap)
     suction = backend.state_pt(p_evap, t_evap + config.control.superheat_k)
 
-    t_cond = _solve_condensing_temperature(config, backend, suction, t_evap, compressor_model, compressor_map)
+    t_cond = solve_condensing_temperature(config, backend, suction, t_evap, compressor_model, compressor_map)
     p_cond = backend.saturation_pressure(t_cond)
     if p_cond <= p_evap:
         raise SimulationError("condenser pressure is not above evaporator pressure")
 
-    cycle = _cycle_at_condensing_temperature(config, backend, suction, t_cond, compressor_model)
-    discharge = cycle["discharge"]
-    condenser_outlet = cycle["condenser_outlet"]
+    cycle = evaluate_cycle_at_condensing_temperature(config, backend, suction, t_cond, compressor_model)
+    discharge = cycle.discharge
+    condenser_outlet = cycle.condenser_outlet
     expansion_outlet = backend.state_ph(p_evap, condenser_outlet.enthalpy_j_per_kg)
-    m_dot = cycle["mass_flow_kg_s"]
-    compressor_refrigerant_power = cycle["compressor_refrigerant_power_w"]
-    compressor_electrical_power = cycle["compressor_electrical_power_w"]
+    m_dot = cycle.mass_flow_kg_s
+    compressor_refrigerant_power = cycle.compressor_refrigerant_power_w
+    compressor_electrical_power = cycle.compressor_electrical_power_w
     auxiliary_power = config.auxiliary_power.total_w
     whole_unit_electrical_power = compressor_electrical_power + auxiliary_power if auxiliary_power is not None else None
     cooling_capacity = m_dot * (suction.enthalpy_j_per_kg - expansion_outlet.enthalpy_j_per_kg)
@@ -81,10 +77,10 @@ def solve_residential_ac(
             "mass_flow_kg_s": m_dot,
             "cooling_capacity_w": cooling_capacity,
             "condenser_heat_rejection_w": heat_rejection,
-            "compressor_shaft_power_w": cycle["compressor_shaft_power_w"],
+            "compressor_shaft_power_w": cycle.compressor_shaft_power_w,
             "compressor_refrigerant_power_w": compressor_refrigerant_power,
             "compressor_electrical_power_w": compressor_electrical_power,
-            "compressor_electrical_power_not_to_refrigerant_w": cycle["compressor_electrical_power_not_to_refrigerant_w"],
+            "compressor_electrical_power_not_to_refrigerant_w": cycle.compressor_electrical_power_not_to_refrigerant_w,
             "compressor_cop_cooling": cooling_capacity / compressor_electrical_power,
             "auxiliary_power_w": auxiliary_power,
             "whole_unit_electrical_power_w": whole_unit_electrical_power,
@@ -105,17 +101,17 @@ def solve_residential_ac(
             "ts": [{"label": name, "t_k": state["temperature_k"], "s_j_per_kg_k": state["entropy_j_per_kg_k"]} for name, state in state_points.items()],
         },
         "diagnostics": {
-            "condenser_energy_residual_w": cycle["condenser_energy_residual_w"],
+            "condenser_energy_residual_w": cycle.condenser_energy_residual_w,
             "evaporator_energy_residual_w": evap_air.air_side_heat_removed_w - cooling_capacity,
             "cycle_energy_residual_w": heat_rejection - cooling_capacity - compressor_refrigerant_power,
             "compressor_energy_residual_w": compressor_refrigerant_power - m_dot * (discharge.enthalpy_j_per_kg - suction.enthalpy_j_per_kg),
             "expansion_isenthalpic_residual_j_per_kg": expansion_outlet.enthalpy_j_per_kg - condenser_outlet.enthalpy_j_per_kg,
             "evaporator_ua_margin_w": evap_air.ua_capacity_limit_w - cooling_capacity,
             "inventory_model": "approximate v0.1 duty-weighted regions with homogeneous-equilibrium two-phase density",
-            "map_reported_cooling_capacity_w": cycle["map_reported_cooling_capacity_w"],
+            "map_reported_cooling_capacity_w": cycle.map_reported_cooling_capacity_w,
             "map_cycle_capacity_difference_w": (
-                cooling_capacity - cycle["map_reported_cooling_capacity_w"]
-                if cycle["map_reported_cooling_capacity_w"] is not None
+                cooling_capacity - cycle.map_reported_cooling_capacity_w
+                if cycle.map_reported_cooling_capacity_w is not None
                 else None
             ),
         },
@@ -127,91 +123,6 @@ def _evaporator_pressure(config: SimulationConfig, backend: RefrigerantBackend) 
         return config.control.evaporator_pressure_pa
     assert config.control.evaporator_saturation_temperature_c is not None
     return backend.saturation_pressure(config.control.evaporator_saturation_temperature_c + 273.15)
-
-
-def _cycle_at_condensing_temperature(
-    config: SimulationConfig,
-    backend: RefrigerantBackend,
-    suction: RefrigerantState,
-    t_cond: float,
-    compressor_model: CompressorModel,
-) -> dict[str, Any]:
-    p_cond = backend.saturation_pressure(t_cond)
-    condenser_outlet_temperature = t_cond - config.control.subcooling_k
-    condenser_outlet = (
-        backend.state_pq(p_cond, 0.0)
-        if config.control.subcooling_k == 0
-        else backend.state_pt(p_cond, condenser_outlet_temperature)
-    )
-    compressor = compressor_model.evaluate(backend, suction, t_cond)
-    discharge = compressor.discharge
-    m_dot = compressor.mass_flow_kg_s
-    compressor_refrigerant_power = compressor.refrigerant_power_w
-    compressor_electrical_power = compressor.electrical_power_w
-    refrigerant_heat_rejection = m_dot * (discharge.enthalpy_j_per_kg - condenser_outlet.enthalpy_j_per_kg)
-    condenser_capacity = condenser_heat_transfer_capacity_w(config, t_cond)
-    return {
-        "discharge": discharge,
-        "condenser_outlet": condenser_outlet,
-        "mass_flow_kg_s": m_dot,
-        "compressor_shaft_power_w": compressor.shaft_power_w,
-        "compressor_refrigerant_power_w": compressor_refrigerant_power,
-        "compressor_electrical_power_w": compressor_electrical_power,
-        "compressor_electrical_power_not_to_refrigerant_w": compressor.electrical_power_not_to_refrigerant_w,
-        "map_reported_cooling_capacity_w": compressor.reported_cooling_capacity_w,
-        "refrigerant_heat_rejection_w": refrigerant_heat_rejection,
-        "condenser_capacity_w": condenser_capacity,
-        "condenser_energy_residual_w": refrigerant_heat_rejection - condenser_capacity,
-    }
-
-
-def _solve_condensing_temperature(
-    config: SimulationConfig,
-    backend: RefrigerantBackend,
-    suction: RefrigerantState,
-    t_evap: float,
-    compressor_model: CompressorModel,
-    compressor_map: CompressorMap | None,
-) -> float:
-    low = max(t_evap + 5.0, config.condenser.air.inlet_dry_bulb_c + 273.15 + 0.001)
-    maximum = backend.maximum_saturation_temperature()
-    if compressor_map is not None:
-        low = max(low, compressor_map.condensing_axis[0] + 273.15)
-        maximum = min(maximum, compressor_map.condensing_axis[-1] + 273.15)
-    if low >= maximum:
-        raise SimulationError("minimum condensing temperature is at or above the refrigerant critical temperature")
-    high = min(low + 70.0, maximum)
-
-    def residual(t_cond: float) -> float:
-        return _cycle_at_condensing_temperature(config, backend, suction, t_cond, compressor_model)[
-            "condenser_energy_residual_w"
-        ]
-
-    f_low = residual(low)
-    f_high = residual(high)
-    expand_count = 0
-    while f_low * f_high > 0 and expand_count < 8 and high < maximum:
-        high = min(high + 20.0, maximum)
-        f_high = residual(high)
-        expand_count += 1
-    if f_low * f_high > 0:
-        raise SimulationError(f"could not bracket condenser balance: residual_low={f_low:.3f}, residual_high={f_high:.3f}")
-
-    for _ in range(80):
-        mid = 0.5 * (low + high)
-        f_mid = residual(mid)
-        if abs(f_mid) < 1e-3:
-            return mid
-        if f_low * f_mid <= 0:
-            high = mid
-            f_high = f_mid
-        else:
-            low = mid
-            f_low = f_mid
-    result = 0.5 * (low + high)
-    if not isfinite(result):
-        raise SimulationError("condenser solve produced non-finite result")
-    return result
 
 
 def _inventory(

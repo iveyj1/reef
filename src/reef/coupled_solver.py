@@ -7,15 +7,16 @@ from typing import Any
 from .compressor import CompressorModel, build_compressor_model
 from .compressor_map import CompressorMap
 from .config import ControlConfig, SimulationConfig
+from .cycle import (
+    CycleAtCondensingPoint,
+    evaluate_cycle_at_condensing_temperature,
+    solve_condensing_temperature,
+)
+from .errors import SimulationError
 from .expansion_device import ExpansionDeviceOperatingPoint, IncompressibleOrificeExpansionDevice
 from .heat_exchangers import evaluate_evaporator_air
 from .properties import RefrigerantBackend
-from .solver import (
-    SimulationError,
-    _cycle_at_condensing_temperature,
-    _solve_condensing_temperature,
-    solve_residential_ac,
-)
+from .solver import solve_residential_ac
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,7 @@ class _EvaporatorSolvedPoint:
     evaporating_temperature_c: float
     evaporating_pressure_pa: float
     superheat_k: float
-    cycle: dict[str, Any]
+    cycle: CycleAtCondensingPoint
     cooling_capacity_w: float
     evaporator_residual_w: float
     iterations: int
@@ -183,7 +184,7 @@ def solve_residential_ac_coupled(
     )
     condenser_residual = result["diagnostics"]["condenser_energy_residual_w"]
     scales = {
-        "mass_flow_kg_s": max(abs(point.cycle["mass_flow_kg_s"]), 1e-12),
+        "mass_flow_kg_s": max(abs(point.cycle.mass_flow_kg_s), 1e-12),
         "evaporator_energy_w": max(abs(point.cooling_capacity_w), 1.0),
         "condenser_energy_w": max(abs(result["performance"]["condenser_heat_rejection_w"]), 1.0),
     }
@@ -234,12 +235,12 @@ def _solve_evaporator_balance(
         t_evap = evaporating_temperature_c + 273.15
         p_evap = backend.saturation_pressure(t_evap)
         suction = backend.state_pt(p_evap, t_evap + superheat_k)
-        t_cond = _solve_condensing_temperature(
+        t_cond = solve_condensing_temperature(
             config, backend, suction, t_evap, compressor_model, compressor_map
         )
-        cycle = _cycle_at_condensing_temperature(config, backend, suction, t_cond, compressor_model)
-        expansion_outlet = backend.state_ph(p_evap, cycle["condenser_outlet"].enthalpy_j_per_kg)
-        cooling_capacity = cycle["mass_flow_kg_s"] * (
+        cycle = evaluate_cycle_at_condensing_temperature(config, backend, suction, t_cond, compressor_model)
+        expansion_outlet = backend.state_ph(p_evap, cycle.condenser_outlet.enthalpy_j_per_kg)
+        cooling_capacity = cycle.mass_flow_kg_s * (
             suction.enthalpy_j_per_kg - expansion_outlet.enthalpy_j_per_kg
         )
         evaporator_air = evaluate_evaporator_air(config, cooling_capacity, t_evap)
@@ -292,11 +293,11 @@ def _required_opening(
         raise SimulationError("expansion device has no positive available opening")
     maximum_flow = expansion_device.evaluate(
         backend,
-        point.cycle["condenser_outlet"],
+        point.cycle.condenser_outlet,
         point.evaporating_pressure_pa,
         maximum_opening,
     ).mass_flow_kg_s
-    return maximum_opening * point.cycle["mass_flow_kg_s"] / maximum_flow
+    return maximum_opening * point.cycle.mass_flow_kg_s / maximum_flow
 
 
 def _mass_flow_residual(
@@ -307,8 +308,8 @@ def _mass_flow_residual(
 ) -> tuple[float, ExpansionDeviceOperatingPoint]:
     valve_point = expansion_device.evaluate(
         backend,
-        point.cycle["condenser_outlet"],
+        point.cycle.condenser_outlet,
         point.evaporating_pressure_pa,
         opening_fraction,
     )
-    return point.cycle["mass_flow_kg_s"] - valve_point.mass_flow_kg_s, valve_point
+    return point.cycle.mass_flow_kg_s - valve_point.mass_flow_kg_s, valve_point
