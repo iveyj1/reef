@@ -1,0 +1,55 @@
+{
+  "cycle_model": "coupled_txv_v0_2",
+  "system_type": "residential_ac",
+  "mode": "steady_state",
+  "refrigerant": "R290",
+  "charge_kg": 0.35,
+  "control": {
+    "evaporator_saturation_temperature_c": 5.0,
+    "superheat_k": 5.0,
+    "subcooling_k": 3.0
+  },
+  "compressor": {
+    "swept_volume_m3_per_rev": 0.000025,
+    "speed_rev_per_s": 60.0,
+    "isentropic_efficiency": 0.65,
+    "volumetric_efficiency": 0.75,
+    "motor_efficiency": 0.90
+  },
+  "evaporator": {
+    "ua_w_per_k": 900.0,
+    "air": {
+      "airflow_m3_per_s": 0.19,
+      "inlet_dry_bulb_c": 26.7,
+      "inlet_dewpoint_c": 15.6
+    },
+    "internal_volume_m3": 0.0008
+  },
+  "condenser": {
+    "ua_w_per_k": 700.0,
+    "air": {
+      "airflow_m3_per_s": 0.50,
+      "inlet_dry_bulb_c": 35.0,
+      "inlet_dewpoint_c": 20.0
+    },
+    "internal_volume_m3": 0.0010
+  },
+  "receiver": {
+    "volume_m3": 0.0003
+  },
+  "expansion_device": {
+    "model": "incompressible_inlet_quadratic_orifice",
+    "maximum_effective_area_m2": 0.000001,
+    "minimum_opening_fraction": 0.0,
+    "maximum_opening_fraction": 1.0
+  },
+  "coupled_solver": {
+    "minimum_evaporating_temperature_c": -25.0,
+    "maximum_evaporating_temperature_c": 20.0,
+    "minimum_superheat_k": 0.1,
+    "maximum_superheat_k": 50.0,
+    "evaporator_energy_tolerance_w": 0.000001,
+    "mass_flow_tolerance_kg_s": 0.000000001,
+    "maximum_iterations": 80
+  }
+}

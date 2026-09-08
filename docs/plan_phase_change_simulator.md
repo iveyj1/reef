@@ -160,11 +160,19 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Confirmed high-ambient cases fail with explicit condenser bracket errors before crossing critical saturation limits.
 - Preserved the lack of uniqueness proof as a reported limitation rather than inferring it from convergence.
 
-### [next] Slice 19: versioned coupled JSON/CLI interface
+### [done] Slice 19: versioned coupled JSON/CLI interface
 
-- Add explicit coupled-cycle, valve, and numerical-bound configuration blocks.
-- Keep v0.1 fixed-suction scenarios backward compatible.
-- Make output model/schema version explicit and add CLI integration tests.
+- Added explicit `cycle_model`, `expansion_device`, and `coupled_solver` JSON blocks.
+- Kept omitted `cycle_model` backward compatible with fixed-suction v0.1.
+- Added scenario assembly parsing and fail-closed model/block correspondence checks.
+- Added output model/schema version fields and coupled CLI integration tests.
+- Added a coupled JSON example and user-guide commands.
+
+### [next] Slice 20: coupled API/configuration audit
+
+- Add strict unknown-field detection to prevent silent scenario typos.
+- Review environmental range/finite validation for both cycle models.
+- Separate shared heat-exchanger component calculations from private v0.1 solver functions.
 
 ### [later] Validation and interface work
 

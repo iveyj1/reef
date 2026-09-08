@@ -4,14 +4,16 @@ import argparse
 import sys
 
 from .compressor_map import load_compressor_map_json
-from .io import load_config_json, result_to_json
+from .coupled_solver import solve_residential_ac_coupled
+from .expansion_device import IncompressibleOrificeExpansionDevice
+from .io import load_scenario_json, result_to_json
 from .properties import CoolPropBackend, IdealR290Backend
 from .solver import solve_residential_ac
 from .validation import compare_to_envelope, load_validation_fixture
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Solve a v0.1 steady-state residential AC scenario.")
+    parser = argparse.ArgumentParser(description="Solve a fixed-suction v0.1 or coupled-TXV v0.2 residential AC scenario.")
     parser.add_argument("scenario", help="path to JSON scenario file")
     parser.add_argument(
         "--backend",
@@ -30,15 +32,28 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        config = load_config_json(args.scenario)
+        scenario = load_scenario_json(args.scenario)
+        config = scenario.config
         backend = CoolPropBackend(config.refrigerant) if args.backend == "coolprop" else IdealR290Backend()
         compressor_map = load_compressor_map_json(args.compressor_map) if args.compressor_map else None
-        result = solve_residential_ac(
-            config,
-            backend,
-            compressor_map=compressor_map,
-            map_power_to_refrigerant_fraction=args.map_power_to_refrigerant_fraction,
-        )
+        if scenario.cycle_model == "coupled_txv_v0_2":
+            assert scenario.expansion_device is not None
+            assert scenario.coupled_solver is not None
+            result = solve_residential_ac_coupled(
+                config,
+                backend,
+                IncompressibleOrificeExpansionDevice(scenario.expansion_device),
+                scenario.coupled_solver,
+                compressor_map=compressor_map,
+                map_power_to_refrigerant_fraction=args.map_power_to_refrigerant_fraction,
+            )
+        else:
+            result = solve_residential_ac(
+                config,
+                backend,
+                compressor_map=compressor_map,
+                map_power_to_refrigerant_fraction=args.map_power_to_refrigerant_fraction,
+            )
         if args.compare:
             result["comparison"] = compare_to_envelope(result, load_validation_fixture(args.compare))
     except Exception as exc:

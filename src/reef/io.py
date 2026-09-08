@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,16 @@ from .config import (
     ReceiverConfig,
     SimulationConfig,
 )
+from .coupled_solver import CoupledSolverConfig
+from .expansion_device import ExpansionDeviceConfig
+
+
+@dataclass(frozen=True)
+class ScenarioDefinition:
+    config: SimulationConfig
+    cycle_model: str
+    expansion_device: ExpansionDeviceConfig | None = None
+    coupled_solver: CoupledSolverConfig | None = None
 
 
 def load_config_json(path: str | Path) -> SimulationConfig:
@@ -22,7 +33,46 @@ def load_config_json(path: str | Path) -> SimulationConfig:
         data = json.load(handle)
     if not isinstance(data, dict):
         raise ValueError("scenario JSON must contain an object at the top level")
+    if data.get("cycle_model", "fixed_suction_v0_1") != "fixed_suction_v0_1":
+        raise ValueError("load_config_json accepts fixed-suction input only; use load_scenario_json")
     return config_from_mapping(data)
+
+
+def load_scenario_json(path: str | Path) -> ScenarioDefinition:
+    with Path(path).open("r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, dict):
+        raise ValueError("scenario JSON must contain an object at the top level")
+    return scenario_from_mapping(data)
+
+
+def scenario_from_mapping(data: dict[str, Any]) -> ScenarioDefinition:
+    config = config_from_mapping(data)
+    cycle_model = data.get("cycle_model", "fixed_suction_v0_1")
+    if cycle_model == "fixed_suction_v0_1":
+        if "expansion_device" in data or "coupled_solver" in data:
+            raise ValueError("fixed_suction_v0_1 must not specify coupled solver or expansion-device blocks")
+        return ScenarioDefinition(config=config, cycle_model=cycle_model)
+    if cycle_model != "coupled_txv_v0_2":
+        raise ValueError("cycle_model must be 'fixed_suction_v0_1' or 'coupled_txv_v0_2'")
+
+    expansion_data = dict(_required_dict(data, "expansion_device"))
+    expansion_model = expansion_data.pop("model", None)
+    if expansion_model != "incompressible_inlet_quadratic_orifice":
+        raise ValueError("v0.2 requires expansion_device.model='incompressible_inlet_quadratic_orifice'")
+    try:
+        expansion_device = ExpansionDeviceConfig(**expansion_data)
+        coupled_solver = CoupledSolverConfig(**_required_dict(data, "coupled_solver"))
+    except TypeError as exc:
+        raise ValueError(f"invalid coupled scenario field: {exc}") from exc
+    expansion_device.validate()
+    coupled_solver.validate()
+    return ScenarioDefinition(
+        config=config,
+        cycle_model=cycle_model,
+        expansion_device=expansion_device,
+        coupled_solver=coupled_solver,
+    )
 
 
 def config_from_mapping(data: dict[str, Any]) -> SimulationConfig:

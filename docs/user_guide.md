@@ -155,6 +155,36 @@ reef-sim examples/secop_sce21_map_cycle.json \
 
 The `0.90` fraction is an explicitly unvalidated demonstration assumption.
 
+### Experimental coupled v0.2 scenario
+
+```bash
+reef-sim examples/coupled_v0_2.json > coupled-result.json
+```
+
+The top-level `cycle_model` selects behavior:
+
+- omitted or `fixed_suction_v0_1`: prescribed evaporating condition and superheat;
+- `coupled_txv_v0_2`: solved evaporating condition with regulating or valve-limited superheat.
+
+A coupled scenario must contain:
+
+```json
+"expansion_device": {
+  "model": "incompressible_inlet_quadratic_orifice",
+  "maximum_effective_area_m2": 0.000001,
+  "minimum_opening_fraction": 0.0,
+  "maximum_opening_fraction": 1.0
+},
+"coupled_solver": {
+  "minimum_evaporating_temperature_c": -25.0,
+  "maximum_evaporating_temperature_c": 20.0,
+  "minimum_superheat_k": 0.1,
+  "maximum_superheat_k": 50.0
+}
+```
+
+The example valve area is an unvalidated demonstration assumption. The coupled solver is developmental and does not upgrade the model's validation status. Check `status.model_version`, `status.cycle_model`, `status.txv_regime`, and coupled residual diagnostics.
+
 ## Configuration
 
 Start from `examples/nominal_v0_1.json`. Principal inputs are:

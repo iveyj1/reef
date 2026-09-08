@@ -78,6 +78,9 @@ def solve_residential_ac(
             "converged": True,
             "backend": backend.name,
             "compressor_model": compressor_model.name,
+            "cycle_model": "fixed_suction_v0_1",
+            "model_version": "0.1",
+            "result_schema_version": "1.0",
         },
         "performance": {
             "mass_flow_kg_s": m_dot,

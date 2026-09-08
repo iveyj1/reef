@@ -36,4 +36,8 @@ CoolProp is required for engineering calculations. The included idealized proper
 
 ## Experimental v0.2 coupling
 
-`examples/coupled_v0_2.py` demonstrates the in-development regulating-TXV solver, which solves evaporating temperature from the evaporator balance and enforces compressor/valve mass continuity. Its valve effective area is an explicit unvalidated assumption; this API is not part of the v0.1 release contract.
+`examples/coupled_v0_2.json` and `examples/coupled_v0_2.py` demonstrate the in-development TXV solver, which solves evaporating temperature from the evaporator balance and enforces compressor/valve mass continuity. Its valve effective area is an explicit unvalidated assumption; this API is not part of the v0.1 release contract.
+
+```bash
+reef-sim examples/coupled_v0_2.json > coupled-result.json
+```

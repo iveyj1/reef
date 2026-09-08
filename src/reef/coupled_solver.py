@@ -193,7 +193,7 @@ def solve_residential_ac_coupled(
         condenser_residual / scales["condenser_energy_w"],
     )
     cycle_model = "coupled_regulating_txv_v0_2" if regime == "regulating" else "coupled_limited_txv_v0_2"
-    result["status"].update({"cycle_model": cycle_model, "txv_regime": regime})
+    result["status"].update({"cycle_model": cycle_model, "model_version": "0.2-dev", "txv_regime": regime})
     result["performance"].update(
         {
             "expansion_device_mass_flow_kg_s": valve_point.mass_flow_kg_s,
