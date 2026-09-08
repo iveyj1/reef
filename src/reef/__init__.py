@@ -18,6 +18,7 @@ from .config import (
     ReceiverConfig,
     SimulationConfig,
 )
+from .coupled_solver import CoupledSolverConfig, solve_residential_ac_coupled
 from .expansion_device import (
     ExpansionDeviceConfig,
     ExpansionDeviceOperatingPoint,
@@ -38,6 +39,7 @@ __all__ = [
     "CompressorMapResult",
     "CondenserConfig",
     "ControlConfig",
+    "CoupledSolverConfig",
     "CoolPropBackend",
     "EvaporatorConfig",
     "ExpansionDeviceConfig",
@@ -53,6 +55,7 @@ __all__ = [
     "SimulationConfig",
     "SimulationError",
     "solve_residential_ac",
+    "solve_residential_ac_coupled",
     "compare_to_envelope",
     "load_validation_fixture",
 ]

@@ -33,3 +33,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 - [Development slice reports](docs/slice_reports/)
 
 CoolProp is required for engineering calculations. The included idealized property backend exists only for deterministic software tests.
+
+## Experimental v0.2 coupling
+
+`examples/coupled_v0_2.py` demonstrates the in-development regulating-TXV solver, which solves evaporating temperature from the evaporator balance and enforces compressor/valve mass continuity. Its valve effective area is an explicit unvalidated assumption; this API is not part of the v0.1 release contract.

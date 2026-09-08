@@ -136,11 +136,19 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Added fail-closed inlet-phase, pressure-direction, bounds, and finite-value checks.
 - Documented that flashing/choking omission prevents valve-sizing or system-validation claims.
 
-### [next] Slice 16: bounded regulating-regime coupled solve
+### [done] Slice 16: bounded regulating-regime coupled solve
 
-- Solve evaporating temperature, condensing temperature, and valve opening.
-- Enforce compressor/valve mass continuity and both heat-exchanger balances.
-- Report dimensional/scaled residuals and bounds.
+- Solved evaporating temperature with nested bounded condenser/evaporator balances.
+- Eliminated linear valve opening algebraically while enforcing compressor/valve mass continuity.
+- Added explicit evaporating bounds, iteration/tolerance controls, regime labeling, and scaled residuals.
+- Demonstrated that indoor airflow now affects solved suction pressure.
+- Failed closed when the required regulating opening is outside valve limits.
+
+### [next] Slice 17: valve-limited superheat regimes
+
+- At maximum or minimum valve opening, solve superheat rather than holding the target.
+- Add bounds preventing wet compression and enforce exact map suction applicability.
+- Report target error and active bound without silently forcing regulating behavior.
 
 ### [later] Validation and interface work
 
