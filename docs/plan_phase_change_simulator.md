@@ -117,8 +117,31 @@ Test gate: `PYTHONPATH=src python -m unittest discover -s tests -v`.
 - Evaluated architecture fit and identified evidence-based refactoring boundaries for v0.2.
 - Classified v0.1 as conditionally releasable for exploratory/screening use, not predictive validation.
 
-### [next] Post-v0.1 validation and interface planning
+## v0.2 coupled-cycle epic
+
+Goal: couple evaporating pressure and refrigerant flow to the evaporator, compressor, and expansion device without prematurely coupling charge.
+
+### [done] Slice 14: compressor component boundary
+
+- Drafted coupled-cycle requirements and numerical/regime constraints.
+- Extracted efficiency and map compressor equations behind one typed operating-point contract.
+- Kept v0.1 public inputs, JSON output, and nominal CoolProp numbers unchanged.
+- Added direct tests for both compressor implementations.
+
+### [next] Slice 15: expansion-device evidence and contract
+
+- Select a documented pressure-flow basis appropriate for an R290 TXV screening model.
+- Define units, coefficient provenance, opening limits, flashing assumptions, and failure behavior.
+- Implement and independently test the valve equation before cycle coupling.
+
+### [later] Slice 16: bounded regulating-regime coupled solve
+
+- Solve evaporating temperature, condensing temperature, and valve opening.
+- Enforce compressor/valve mass continuity and both heat-exchanger balances.
+- Report dimensional/scaled residuals and bounds.
+
+### [later] Validation and interface work
 
 - Acquire a complete matched residential AC dataset before predictive validation claims.
-- Decide whether mass-airflow/humidity alternatives are v0.1.1 interface work or revised requirements.
-- Define typed internal result and component contracts before adding a second topology.
+- Add mass-airflow, humidity alternatives, and atmospheric-pressure support.
+- Add valve-limited superheat regimes after the regulating root is verified.

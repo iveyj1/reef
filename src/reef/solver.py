@@ -13,6 +13,7 @@ from .air import (
     moist_air_enthalpy_j_per_kg_da,
     state_from_dry_bulb_dewpoint,
 )
+from .compressor import CompressorModel, build_compressor_model
 from .compressor_map import CompressorMap
 from .config import SimulationConfig
 from .properties import RefrigerantBackend, RefrigerantState
@@ -32,27 +33,18 @@ def solve_residential_ac(
     config.validate()
     if backend is None:
         raise ValueError("a refrigerant property backend is required; use CoolPropBackend for engineering results")
-    if (compressor_map is not None) != (config.compressor.model == "map"):
-        raise ValueError("compressor configuration model='map' and compressor_map argument must be used together")
-    if compressor_map is not None and (map_power_to_refrigerant_fraction is None or not 0 < map_power_to_refrigerant_fraction <= 1):
-        raise ValueError("map_power_to_refrigerant_fraction must be supplied in (0, 1] for map operation")
-    if compressor_map is None and map_power_to_refrigerant_fraction is not None:
-        raise ValueError("map_power_to_refrigerant_fraction requires a compressor map")
+    compressor_model = build_compressor_model(config, compressor_map, map_power_to_refrigerant_fraction)
 
     p_evap = _evaporator_pressure(config, backend)
     t_evap = backend.saturation_temperature(p_evap)
     suction = backend.state_pt(p_evap, t_evap + config.control.superheat_k)
 
-    t_cond = _solve_condensing_temperature(
-        config, backend, suction, t_evap, compressor_map, map_power_to_refrigerant_fraction
-    )
+    t_cond = _solve_condensing_temperature(config, backend, suction, t_evap, compressor_model, compressor_map)
     p_cond = backend.saturation_pressure(t_cond)
     if p_cond <= p_evap:
         raise SimulationError("condenser pressure is not above evaporator pressure")
 
-    cycle = _cycle_at_condensing_temperature(
-        config, backend, suction, t_cond, compressor_map, map_power_to_refrigerant_fraction
-    )
+    cycle = _cycle_at_condensing_temperature(config, backend, suction, t_cond, compressor_model)
     discharge = cycle["discharge"]
     condenser_outlet = cycle["condenser_outlet"]
     expansion_outlet = backend.state_ph(p_evap, condenser_outlet.enthalpy_j_per_kg)
@@ -85,7 +77,7 @@ def solve_residential_ac(
         "status": {
             "converged": True,
             "backend": backend.name,
-            "compressor_model": "map" if compressor_map is not None else "efficiency",
+            "compressor_model": compressor_model.name,
         },
         "performance": {
             "mass_flow_kg_s": m_dot,
@@ -144,8 +136,7 @@ def _cycle_at_condensing_temperature(
     backend: RefrigerantBackend,
     suction: RefrigerantState,
     t_cond: float,
-    compressor_map: CompressorMap | None,
-    map_power_to_refrigerant_fraction: float | None,
+    compressor_model: CompressorModel,
 ) -> dict[str, Any]:
     p_cond = backend.saturation_pressure(t_cond)
     condenser_outlet_temperature = t_cond - config.control.subcooling_k
@@ -154,47 +145,22 @@ def _cycle_at_condensing_temperature(
         if config.control.subcooling_k == 0
         else backend.state_pt(p_cond, condenser_outlet_temperature)
     )
-    if compressor_map is None:
-        assert config.compressor.isentropic_efficiency is not None
-        assert config.compressor.volumetric_efficiency is not None
-        assert config.compressor.motor_efficiency is not None
-        h2s = backend.enthalpy_ps(p_cond, suction.entropy_j_per_kg_k)
-        h2 = suction.enthalpy_j_per_kg + (h2s - suction.enthalpy_j_per_kg) / config.compressor.isentropic_efficiency
-        m_dot = config.compressor.volumetric_efficiency * config.compressor.displacement_rate_m3_per_s * suction.density_kg_per_m3
-        compressor_refrigerant_power = m_dot * (h2 - suction.enthalpy_j_per_kg)
-        compressor_shaft_power: float | None = compressor_refrigerant_power
-        compressor_electrical_power = compressor_shaft_power / config.compressor.motor_efficiency
-        compressor_power_not_to_refrigerant = compressor_electrical_power - compressor_refrigerant_power
-        map_reported_capacity: float | None = None
-    else:
-        assert map_power_to_refrigerant_fraction is not None
-        map_result = compressor_map.evaluate(
-            backend.saturation_temperature(suction.pressure_pa) - 273.15,
-            t_cond - 273.15,
-            config.compressor.speed_rev_per_s,
-            refrigerant=config.refrigerant,
-            superheat_k=config.control.superheat_k,
-            subcooling_k=config.control.subcooling_k,
-        )
-        m_dot = map_result.mass_flow_kg_per_s
-        compressor_electrical_power = map_result.electrical_power_w
-        compressor_refrigerant_power = compressor_electrical_power * map_power_to_refrigerant_fraction
-        compressor_power_not_to_refrigerant = compressor_electrical_power - compressor_refrigerant_power
-        compressor_shaft_power = None
-        map_reported_capacity = map_result.cooling_capacity_w
-        h2 = suction.enthalpy_j_per_kg + compressor_refrigerant_power / m_dot
-    discharge = backend.state_ph(p_cond, h2)
+    compressor = compressor_model.evaluate(backend, suction, t_cond)
+    discharge = compressor.discharge
+    m_dot = compressor.mass_flow_kg_s
+    compressor_refrigerant_power = compressor.refrigerant_power_w
+    compressor_electrical_power = compressor.electrical_power_w
     refrigerant_heat_rejection = m_dot * (discharge.enthalpy_j_per_kg - condenser_outlet.enthalpy_j_per_kg)
     condenser_capacity = _condenser_ua_capacity(config, t_cond)
     return {
         "discharge": discharge,
         "condenser_outlet": condenser_outlet,
         "mass_flow_kg_s": m_dot,
-        "compressor_shaft_power_w": compressor_shaft_power,
+        "compressor_shaft_power_w": compressor.shaft_power_w,
         "compressor_refrigerant_power_w": compressor_refrigerant_power,
         "compressor_electrical_power_w": compressor_electrical_power,
-        "compressor_electrical_power_not_to_refrigerant_w": compressor_power_not_to_refrigerant,
-        "map_reported_cooling_capacity_w": map_reported_capacity,
+        "compressor_electrical_power_not_to_refrigerant_w": compressor.electrical_power_not_to_refrigerant_w,
+        "map_reported_cooling_capacity_w": compressor.reported_cooling_capacity_w,
         "refrigerant_heat_rejection_w": refrigerant_heat_rejection,
         "condenser_capacity_w": condenser_capacity,
         "condenser_energy_residual_w": refrigerant_heat_rejection - condenser_capacity,
@@ -217,8 +183,8 @@ def _solve_condensing_temperature(
     backend: RefrigerantBackend,
     suction: RefrigerantState,
     t_evap: float,
+    compressor_model: CompressorModel,
     compressor_map: CompressorMap | None,
-    map_power_to_refrigerant_fraction: float | None,
 ) -> float:
     low = max(t_evap + 5.0, config.condenser.air.inlet_dry_bulb_c + 273.15 + 0.001)
     maximum = backend.maximum_saturation_temperature()
@@ -230,9 +196,9 @@ def _solve_condensing_temperature(
     high = min(low + 70.0, maximum)
 
     def residual(t_cond: float) -> float:
-        return _cycle_at_condensing_temperature(
-            config, backend, suction, t_cond, compressor_map, map_power_to_refrigerant_fraction
-        )["condenser_energy_residual_w"]
+        return _cycle_at_condensing_temperature(config, backend, suction, t_cond, compressor_model)[
+            "condenser_energy_residual_w"
+        ]
 
     f_low = residual(low)
     f_high = residual(high)
