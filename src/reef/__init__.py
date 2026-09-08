@@ -20,6 +20,19 @@ from .config import (
 )
 from .coupled_solver import CoupledSolverConfig, solve_residential_ac_coupled
 from .errors import SimulationError
+from .explorer import (
+    AppliedFault,
+    FaultApplication,
+    FaultDefinition,
+    SweepAxis,
+    SweepPoint,
+    SweepResult,
+    apply_faults,
+    available_sweep_parameters,
+    parameter_effect_scope,
+    run_sweep,
+    set_scenario_parameter,
+)
 from .expansion_device import (
     ExpansionDeviceConfig,
     ExpansionDeviceOperatingPoint,
@@ -34,11 +47,13 @@ from .io import (
     scenario_from_mapping,
 )
 from .properties import CoolPropBackend, IdealR290Backend
+from .simulation import solve_scenario
 from .solver import solve_residential_ac
 from .validation import compare_to_envelope, load_validation_fixture
 
 __all__ = [
     "AirSideConfig",
+    "AppliedFault",
     "AuxiliaryPowerConfig",
     "CompressorConfig",
     "CompressorMap",
@@ -50,6 +65,8 @@ __all__ = [
     "CoupledSolverConfig",
     "CoolPropBackend",
     "EvaporatorConfig",
+    "FaultApplication",
+    "FaultDefinition",
     "ExpansionDeviceConfig",
     "ExpansionDeviceOperatingPoint",
     "IdealR290Backend",
@@ -65,8 +82,17 @@ __all__ = [
     "ScenarioDefinition",
     "SimulationConfig",
     "SimulationError",
+    "SweepAxis",
+    "SweepPoint",
+    "SweepResult",
     "solve_residential_ac",
     "solve_residential_ac_coupled",
+    "solve_scenario",
+    "apply_faults",
+    "available_sweep_parameters",
+    "parameter_effect_scope",
+    "run_sweep",
+    "set_scenario_parameter",
     "compare_to_envelope",
     "load_validation_fixture",
 ]

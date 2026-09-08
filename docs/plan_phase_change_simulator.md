@@ -213,7 +213,26 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Verified exact-superheat maps in regulating coupled operation.
 - Failed closed for map-driven valve-limited superheat and fixed-return-gas map trials that leave exact rating conditions.
 
-### [next] Slice 26: preview acceptance and schema
+## Steady-state scenario explorer epic
+
+Goal: provide an honest simulation and what-if interface for ambient and parameter changes and explicitly parameterized faults.
+
+### [done] Slice 26: sweep and fault scenario API
+
+- Centralized assembled fixed/coupled scenario execution.
+- Added immutable one- and two-axis Cartesian sweeps over approved parameter paths.
+- Preserved failed operating points as structured errors.
+- Added explicit condenser/evaporator restriction, compressor degradation, stuck-TXV, and inventory-only charge transformations.
+- Marked charge overrides as not performance coupled.
+- Added a CoolProp ambient/fouled-condenser demonstration.
+
+### [next] Slice 27: initial web scenario explorer
+
+- Add an optional lightweight web UI dependency and application entry point.
+- Provide baseline/coupled selection, ambient sweep, fault controls, performance plots, point details, failures, and downloads.
+- Keep all calculations in the tested explorer API.
+
+### [later] Preview acceptance and schema
 
 - Define quantitative v0.2-development-preview acceptance criteria.
 - Publish a formal JSON Schema for fixed and coupled scenarios.

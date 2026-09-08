@@ -41,4 +41,7 @@ CoolProp is required for engineering calculations. The included idealized proper
 
 ```bash
 reef-sim examples/coupled_v0_2.json > coupled-result.json
+PYTHONPATH=src python examples/scenario_sweep.py
 ```
+
+The scenario sweep API preserves failed points and supports explicit condenser/evaporator restriction, compressor-efficiency, stuck-TXV, and inventory-only charge transformations.

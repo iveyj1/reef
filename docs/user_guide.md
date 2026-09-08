@@ -233,6 +233,28 @@ print(result["performance"]["cooling_capacity_w"])
 
 Configurations are frozen dataclasses and results are nested JSON-compatible dictionaries.
 
+## Scenario sweeps and parameterized faults
+
+`run_sweep` evaluates one or two parameter axes as independent steady states. Failed points remain in the result with their exception type and message.
+
+```python
+from reef import CoolPropBackend, FaultDefinition, SweepAxis, load_scenario_json, run_sweep
+
+scenario = load_scenario_json("examples/coupled_v0_2.json")
+result = run_sweep(
+    scenario,
+    CoolPropBackend(),
+    [SweepAxis("condenser.air.inlet_dry_bulb_c", (30.0, 35.0, 40.0, 45.0))],
+    faults=[FaultDefinition("condenser_airflow_remaining_fraction", 0.7)],
+)
+```
+
+Supported faults initially transform condenser/evaporator airflow or UA, compressor isentropic or volumetric efficiency, TXV fixed opening, or configured charge. Fault severity is always explicit. These are parameterized scenarios, not inferred diagnoses.
+
+`refrigerant_charge_override_kg` is marked `performance_coupled: false`: it changes inventory accounting only. Zero airflow is rejected because the current steady heat-exchanger equations are undefined there.
+
+Run `examples/scenario_sweep.py` for a complete CoolProp example.
+
 ## Appropriate and inappropriate uses
 
 Appropriate v0.1 uses include cycle education, sensitivity studies, component sizing screens, software integration, state-diagram generation, and preserving comparisons to reference envelopes or map data.
