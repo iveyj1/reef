@@ -1,0 +1,210 @@
+# Reef v0.1 User Guide
+
+## What the model does
+
+Reef calculates one steady operating point for a single-stage residential air conditioner using R290 (propane) refrigerant. It answers questions such as:
+
+- What refrigerant flow, cooling capacity, compressor power, and condenser pressure follow from the selected compressor and boundary conditions?
+- Are the configured evaporator UA and airflow sufficient for that refrigerant-side cooling rate?
+- What indoor-air temperature and moisture change corresponds to the cooling rate?
+- What thermodynamic states can be plotted on pressure–enthalpy and temperature–entropy diagrams?
+- How much refrigerant might occupy the modeled heat-exchanger and receiver volumes?
+
+It is a cycle and component screening model, not equipment-selection certification, a building-load model, or a charge-sensitive digital twin.
+
+## The physical cycle
+
+A vapor-compression air conditioner moves heat from indoor air to outdoor air by circulating a fluid that evaporates and condenses at useful temperatures.
+
+1. **Evaporator:** Low-pressure refrigerant boils while absorbing heat from indoor air. Water may condense from the air, providing latent cooling and dehumidification.
+2. **Compressor:** Vapor is compressed to a higher pressure. Compression raises its temperature and requires power.
+3. **Condenser:** Hot high-pressure refrigerant rejects the absorbed heat plus compressor heat to outdoor air and becomes liquid.
+4. **Expansion valve:** Liquid is throttled back to low pressure without work or heat transfer in the idealized model. Some liquid flashes into vapor.
+5. **Receiver:** A liquid storage volume accounts for some refrigerant not occupying the two heat exchangers. It does not control the cycle in v0.1.
+
+At steady state, each component has constant inlet and outlet conditions. There is no startup, cycling, frost, control history, or thermal storage.
+
+## How the operating point is determined
+
+The evaporating saturation temperature or pressure is prescribed. Superheat defines the compressor-inlet state. Compressor displacement and efficiencies—or a compressor map—then determine refrigerant mass flow and compressor heat addition.
+
+Reef varies condensing temperature until two independently calculated quantities agree:
+
+- heat that the refrigerant must reject; and
+- heat that the configured condenser UA, airflow, and outdoor-air condition can transfer.
+
+The condenser outlet is set by prescribed subcooling. Expansion is isenthalpic. These states determine refrigerant-side evaporator capacity. Reef then checks that the evaporator UA and indoor airflow can support this capacity. If not, the case fails rather than silently changing the prescribed evaporating pressure or superheat.
+
+This closure is important: **the model predicts capacity from the compressor and cycle states; it does not solve capacity from a building cooling load.** Unused evaporator capability is allowed and reported as UA margin/utilization.
+
+## Component models
+
+### Refrigerant properties
+
+CoolProp supplies pressure, temperature, enthalpy, entropy, density, phase, and saturation properties. Use it for all engineering calculations. `IdealR290Backend` is deliberately crude, deterministic test scaffolding and must not support engineering conclusions.
+
+All calculations and JSON values use SI units. Temperatures explicitly ending in `_c` are degrees Celsius; thermodynamic state temperatures also include kelvin.
+
+### Compressor
+
+Two alternatives are available.
+
+**Efficiency model:**
+
+- Volumetric throughput is swept volume per revolution multiplied by rotational speed.
+- Volumetric efficiency converts this to suction-volume flow.
+- Suction density converts volume flow to mass flow.
+- Isentropic efficiency converts ideal compression work to refrigerant enthalpy rise.
+- Motor efficiency converts refrigerant/shaft power to electrical input.
+
+These efficiencies are constants at the operating point. They do not reproduce a real compressor's full envelope.
+
+**Map model:**
+
+A complete rectilinear map supplies mass flow and electrical power versus evaporating temperature, condensing temperature, and speed. Reef interpolates only inside the map. Refrigerant, suction rating convention, and subcooling must match exactly; extrapolation and undocumented corrections fail closed.
+
+A map usually reports electrical power but does not fully identify motor and shell heat paths. The user must therefore supply `--map-power-to-refrigerant-fraction`. Reef reports the remaining electrical power separately. This fraction has no physical default.
+
+### Condenser
+
+The condenser uses an effectiveness–NTU form based on configured `UA` and moist-air heat-capacity rate. Refrigerant condensing temperature is treated as the effective constant hot-side temperature. Desuperheating and subcooling are included in the refrigerant enthalpy difference but are not represented as separate heat-transfer zones.
+
+`UA` combines area and overall heat-transfer coefficient in W/K. It is a lumped calibration/design parameter, not detailed tube-and-fin geometry.
+
+### Expansion valve
+
+The valve is an ideal throttling device:
+
+```text
+outlet enthalpy = inlet enthalpy
+```
+
+It imposes no pressure-flow relation and does not actively regulate superheat. Superheat is prescribed independently in v0.1.
+
+### Evaporator and indoor moist air
+
+The evaporator uses its UA and airflow to calculate a feasibility limit against the refrigerant saturation temperature. Indoor air is represented by dry-bulb temperature and dewpoint.
+
+The outlet process uses an apparatus-dewpoint/bypass-factor model:
+
+- bypass factor `BF = exp(-UA / air heat-capacity rate)`;
+- part of the airflow behaves as if it contacted a saturated effective coil surface;
+- the rest bypasses that effective surface;
+- outlet enthalpy preserves the total cooling energy balance.
+
+If the inferred surface condition does not cause condensation, humidity ratio remains constant and cooling is sensible. Otherwise the model reports sensible and latent cooling, apparatus dewpoint, bypass factor, and sensible heat ratio. It does not model condensate retention, partial wetting dynamics, frost, or drainage.
+
+### Receiver and refrigerant inventory
+
+Heat-exchanger internal volume is divided into thermodynamic regions according to each region's enthalpy-duty fraction. Midpoint properties and homogeneous-equilibrium two-phase density estimate liquid and vapor mass. Remaining configured charge is placed in the receiver up to estimated liquid capacity.
+
+This inventory is approximate. Piping, headers, distributors, compressor shell, accumulator, receiver vapor space, oil effects, phase slip, and spatial gradients are omitted.
+
+By default, charge classification is `indeterminate`. Compatibility bounds are emitted only if both a modeled-inventory relative uncertainty and total unmodeled refrigerant volume are supplied. Even then, the classification tests compatibility with user assumptions; it does **not** diagnose actual undercharge or overcharge. Charge never changes the v0.1 operating point.
+
+### Auxiliary electrical loads
+
+Indoor fan, outdoor fan, and controls power are optional user-entered constants. Whole-unit power and EER are reported only if all three are supplied. Missing values mean unknown, not zero.
+
+## Installation
+
+Python 3.10 or newer is required.
+
+```bash
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+```
+
+The package dependency installs CoolProp. Verify the package and CLI:
+
+```bash
+python -c 'import CoolProp, reef; print(CoolProp.__version__)'
+reef-sim --help
+```
+
+## Running a case
+
+```bash
+reef-sim examples/nominal_v0_1.json > result.json
+```
+
+Without installation:
+
+```bash
+PYTHONPATH=src python -m reef.cli examples/nominal_v0_1.json --backend coolprop
+```
+
+Compact JSON and a screening comparison are available:
+
+```bash
+reef-sim examples/nominal_v0_1.json --compact
+reef-sim examples/nominal_v0_1.json \
+  --compare tests/fixtures/residential_ac_1ton_screening_envelope.json
+```
+
+A screening envelope is not measured validation. Check `comparison.validation_claim_allowed`, which remains false.
+
+Map-driven example:
+
+```bash
+reef-sim examples/secop_sce21_map_cycle.json \
+  --compressor-map tests/fixtures/secop_sce21mndx_r290_map.json \
+  --map-power-to-refrigerant-fraction 0.90
+```
+
+The `0.90` fraction is an explicitly unvalidated demonstration assumption.
+
+## Configuration
+
+Start from `examples/nominal_v0_1.json`. Principal inputs are:
+
+| Group | Inputs | Meaning |
+|---|---|---|
+| system | `system_type`, `mode`, `refrigerant`, `charge_kg` | v0.1 accepts `residential_ac`, `steady_state`, and `R290` |
+| control | evaporating pressure or saturation temperature, `superheat_k`, `subcooling_k` | prescribed cycle-state conditions |
+| compressor | `model`, speed, displacement and efficiencies | efficiency model, or `model: "map"` with CLI map inputs |
+| evaporator | `ua_w_per_k`, air state/flow, internal volume | indoor heat exchanger and inventory volume |
+| condenser | `ua_w_per_k`, air state/flow, internal volume | outdoor heat exchanger and inventory volume |
+| receiver | `volume_m3` | maximum geometric storage volume |
+| auxiliary power | three optional power values | required as a complete set for whole-unit EER |
+| inventory uncertainty | relative uncertainty and omitted volume | required as a complete pair for compatibility bounds |
+
+Provide airflow as actual moist-air volume flow in m³/s. Provide explicit dewpoints for both air streams. The current parser does not accept mass airflow, relative humidity, atmospheric pressure, or altitude. If dewpoint is omitted, the present air-state helper treats it as equal to dry bulb (saturated air); this is usually not an appropriate engineering assumption.
+
+If both evaporator pressure and temperature are present, pressure takes precedence. Avoid specifying both unless they are intentionally redundant.
+
+## Reading results
+
+- `status`: convergence, property backend, and compressor model.
+- `performance`: mass flow, capacities, powers, COP/EER, pressures, saturation temperatures, superheat, and subcooling.
+- `state_points`: properties at the five cycle locations.
+- `air.evaporator`: inlet/outlet moist-air states, cooling split, ADP/BF values, and UA limit.
+- `air.condenser`: inlet/outlet air states and heat gain.
+- `inventory`: approximate component masses, region assumptions, receiver accounting, and conditional charge assessment.
+- `diagram_points`: P–h and T–s coordinate arrays. They are data, not rendered saturation diagrams.
+- `diagnostics`: energy residuals, UA margin, inventory method, and map-vs-cycle capacity difference where applicable.
+
+Interpret compressor COP as cooling divided by compressor electrical input. It excludes fan and controls power. Whole-unit EER in W/W is available only with complete auxiliaries; although named EER for compatibility with project terminology, it is dimensionless W/W rather than Btu/(W·h).
+
+Small numerical residuals indicate equation closure, not model accuracy. Accuracy depends on boundary conditions, UA values, compressor data, property data, and suitability of the modeling assumptions.
+
+## Python API
+
+```python
+from reef import CoolPropBackend, load_config_json, solve_residential_ac
+
+config = load_config_json("examples/nominal_v0_1.json")
+result = solve_residential_ac(config, CoolPropBackend(config.refrigerant))
+print(result["performance"]["cooling_capacity_w"])
+```
+
+Configurations are frozen dataclasses and results are nested JSON-compatible dictionaries.
+
+## Appropriate and inappropriate uses
+
+Appropriate v0.1 uses include cycle education, sensitivity studies, component sizing screens, software integration, state-diagram generation, and preserving comparisons to reference envelopes or map data.
+
+Do not use v0.1 alone for safety decisions, propane charge approval, regulatory ratings, final equipment design, compressor-envelope approval, actual charge diagnosis, transient controls, or field fault diagnosis. R290 is flammable; the simulator performs no safety-code or risk analysis.
+
+See `docs/v0_1_requirements_architecture_audit.md` for requirement conformance, architecture assessment, and release limitations.

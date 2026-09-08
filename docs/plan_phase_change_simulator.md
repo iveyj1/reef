@@ -1,0 +1,124 @@
+# Phase-Change Refrigeration Simulator Plan
+
+## Epic: v0.1 steady-state residential AC simulator
+
+Goal: implement the requirements in `requirements/phase_change_refrigeration_simulator_v0_1.md` as a small Python library and CLI-capable core.
+
+### [done] Slice 1: deterministic core model
+
+Done criteria:
+
+- Structured Python package exists under `src/reef`.
+- A residential AC steady-state case can be solved from typed configuration objects.
+- Refrigerant property access is abstracted behind a backend interface.
+- CoolProp backend is available when CoolProp is installed.
+- Deterministic fallback backend supports tests without external dependencies.
+- Compressor, condenser, expansion valve, evaporator, air outputs, and approximate inventory are represented.
+- Unit tests run with the standard library.
+
+Test gate: `python -m unittest discover -s tests`.
+
+### [done] Slice 2: input/output interface
+
+Done criteria:
+
+- JSON scenario loading maps to typed configuration objects.
+- JSON result emission is deterministic and serializable.
+- Example JSON scenario is provided.
+- CLI entry point can solve a scenario file and print JSON.
+- Unit tests cover parser and CLI smoke behavior.
+
+Test gate: `PYTHONPATH=src python -m unittest discover -s tests -v`.
+
+### [done] Slice 3: validation readiness and screening comparison
+
+- Added an explicitly non-authoritative residential AC screening envelope.
+- Added comparison output that cannot claim validation.
+- Added P-h/T-s point presence checks.
+- Enforced evaporator UA feasibility and moist-air energy balance.
+- Rescaled the nominal scenario from a fractional-cm3 compressor to a physically derived 25 cm3/rev, 3600 rev/min example.
+
+Test gate: `PYTHONPATH=src python -m unittest discover -s tests -v`.
+
+### [done] Slice 4: validated property integration and screening
+
+- Installed the published CoolProp 8.0.0 ABI3 wheel after the cloned source build was blocked by missing Python development headers.
+- Bounded condenser saturation solving below the refrigerant critical temperature.
+- Ran and recorded the R290 screening comparison with CoolProp properties.
+- Added an optional CoolProp integration test; it skips when CoolProp is unavailable.
+
+### [done] Slice 5: partial primary-source acquisition and web tools
+
+- Implemented project-local read-only web reference tools with Crossref and optional Brave search.
+- Identified Wu et al. 2021, DOI `10.46855/energy-proceedings-9279`, an R290 inverter split-AC experiment.
+- Added text-reported cooling observations and source hash as a partial fixture.
+- Compared only capacity and discharge temperature; excluded whole-unit power/EER and outlet-air temperature where model boundaries or test conditions do not align.
+
+### [done] Slice 6: model/reference boundary alignment
+
+- Added optional indoor fan, outdoor fan, and controls power inputs.
+- Whole-unit power/EER remain unavailable unless all auxiliary inputs are supplied; missing values are not treated as zero.
+- Renamed compressor-only COP to prevent comparison with whole-unit EER.
+- Replaced ambiguous displacement-rate input with swept volume per revolution and compressor speed.
+- Recorded the remaining published-case boundary-condition gaps rather than inferring them.
+
+### [done] Slice 7: physically based inventory regions
+
+- Removed unexplained fixed evaporator and condenser liquid-volume fractions.
+- Partitioned evaporator volume into two-phase and superheat regions by enthalpy duty.
+- Partitioned condenser volume into desuperheat, two-phase, and subcool regions by enthalpy duty.
+- Used midpoint properties and homogeneous-equilibrium quality to report liquid/vapor mass.
+- Exposed region fractions and assumptions; charge remains diagnostic only.
+
+### [done] Slice 8: compressor map contract and interpolation
+
+- Defined evaporating temperature, condensing temperature, and speed axes with SI output units.
+- Required source metadata, a defined suction rating convention, and rating subcooling.
+- Added complete-grid validation, trilinear interpolation, and fail-closed extrapolation.
+- Used an affine synthetic fixture labeled software-test-only.
+- Did not connect synthetic map values to cycle performance.
+
+### [done] Slice 9: citable R290 compressor data
+
+- Added the Secop SCE21MNDX manufacturer performance table for R290.
+- Captured 14 points with mass flow, electrical power, and cooling capacity at two condensing temperatures.
+- Recorded fixed 32 C return-gas temperature, zero subcooling, 3000 rpm speed, 20.95 cm3 displacement, PDF URL, and SHA-256.
+- Extended the map contract to represent fixed return-gas-temperature ratings.
+- Independently reconstructed a reported capacity from map mass flow and CoolProp enthalpies within 1%.
+
+### [done] Slice 10: map-driven compressor solver
+
+- Added explicit `efficiency` and `map` compressor configuration modes.
+- Map mode uses mapped mass flow and electrical power inside condenser iteration.
+- Required an explicit electrical-power-to-refrigerant fraction and reports the remainder separately.
+- Bounded condenser solving to map limits and preserved exact rating-condition checks.
+- Reported mapped capacity independently from enthalpy-cycle capacity.
+
+### [done] Slice 11: wet-coil ADP/bypass-factor model
+
+- Implemented the EnergyPlus Engineering Reference ADP/BF formulation.
+- Derived bypass factor from evaporator UA and air capacity rate.
+- Added wet/dry behavior, apparatus dewpoint, humidity removal, and sensible heat ratio outputs.
+- Preserved total moist-air energy balance and existing evaporator feasibility bound.
+- Recorded nominal air-side changes without altering cycle or component inputs.
+
+### [done] Slice 12: uncertainty-aware charge compatibility
+
+- Defaulted charge assessment to `indeterminate` when omitted volumes or uncertainty are unknown.
+- Added explicit modeled-inventory relative uncertainty and unmodeled-volume inputs.
+- Added conservative compatible-charge bounds using vapor/liquid density limits and receiver capacity.
+- Classified only model compatibility; outputs explicitly refuse actual undercharge/overcharge diagnosis.
+- Retained charge-independent operating behavior for v0.1.
+
+### [done] Slice 13: v0.1 completion audit and user guide
+
+- Audited implemented behavior against functional requirements and all v0.1 acceptance criteria.
+- Added installation, model overview, component explanations, configuration, output, and interpretation guidance.
+- Evaluated architecture fit and identified evidence-based refactoring boundaries for v0.2.
+- Classified v0.1 as conditionally releasable for exploratory/screening use, not predictive validation.
+
+### [next] Post-v0.1 validation and interface planning
+
+- Acquire a complete matched residential AC dataset before predictive validation claims.
+- Decide whether mass-airflow/humidity alternatives are v0.1.1 interface work or revised requirements.
+- Define typed internal result and component contracts before adding a second topology.

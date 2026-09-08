@@ -1,0 +1,35 @@
+# Reef
+
+Reef v0.1 is a steady-state R290 vapor-compression residential air-conditioning cycle simulator. It combines CoolProp refrigerant properties, efficiency- or map-based compressor behavior, UA heat exchangers, moist-air cooling/dehumidification, approximate refrigerant inventory, and JSON/CLI interfaces.
+
+**Status:** exploratory and screening use. It is not a validated rating, safety, equipment-certification, or refrigerant-charge diagnostic tool.
+
+## Quick start
+
+```bash
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+reef-sim examples/nominal_v0_1.json > result.json
+```
+
+Without installation:
+
+```bash
+PYTHONPATH=src python -m reef.cli examples/nominal_v0_1.json --backend coolprop
+```
+
+Run tests:
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
+
+## Documentation
+
+- [User guide and model overview](docs/user_guide.md)
+- [v0.1 requirements and architecture audit](docs/v0_1_requirements_architecture_audit.md)
+- [Requirements and functional design](requirements/phase_change_refrigeration_simulator_v0_1.md)
+- [Development slice reports](docs/slice_reports/)
+
+CoolProp is required for engineering calculations. The included idealized property backend exists only for deterministic software tests.

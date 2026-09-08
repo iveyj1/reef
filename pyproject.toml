@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reef"
+version = "0.1.0"
+description = "Steady-state phase-change refrigeration simulator"
+requires-python = ">=3.10"
+dependencies = ["CoolProp>=8.0"]
+
+[project.scripts]
+reef-sim = "reef.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,38 @@
+{
+  "description": "Map-integration demonstration; 0.90 power-to-refrigerant fraction is an explicit unvalidated test assumption supplied on the CLI.",
+  "system_type": "residential_ac",
+  "mode": "steady_state",
+  "refrigerant": "R290",
+  "charge_kg": 0.35,
+  "control": {
+    "evaporator_saturation_temperature_c": 5.0,
+    "superheat_k": 27.0,
+    "subcooling_k": 0.0
+  },
+  "compressor": {
+    "model": "map",
+    "swept_volume_m3_per_rev": 0.00002095,
+    "speed_rev_per_s": 50.0
+  },
+  "evaporator": {
+    "ua_w_per_k": 900.0,
+    "air": {
+      "airflow_m3_per_s": 0.19,
+      "inlet_dry_bulb_c": 26.7,
+      "inlet_dewpoint_c": 15.6
+    },
+    "internal_volume_m3": 0.0008
+  },
+  "condenser": {
+    "ua_w_per_k": 400.0,
+    "air": {
+      "airflow_m3_per_s": 0.50,
+      "inlet_dry_bulb_c": 35.0,
+      "inlet_dewpoint_c": 20.0
+    },
+    "internal_volume_m3": 0.0010
+  },
+  "receiver": {
+    "volume_m3": 0.0003
+  }
+}

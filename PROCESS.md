@@ -74,10 +74,25 @@ For each slice:
 3. Separate domain logic from UI, transport, hardware, and external services.
 4. Add or update tests with the change.
 5. Update docs, config, examples, and help for user-visible behavior changes.
-6. Remove obsolete code and stale docs.
-7. Stop and reassess if scope grows.
+6. Add a brief user demo/test procedure for the completed slice.
+7. List concrete next steps for the next slice or follow-up work.
+8. Remove obsolete code and stale docs.
+9. Stop and reassess if scope grows.
 
 End each slice in a working state. Do not mark partial or knowingly failing work complete.
+
+### Slice handoff
+
+At the end of each implementation slice, include:
+
+- Slice name and status.
+- User demo/test procedure: numbered commands or UI steps a user can run.
+- Expected result: concise observable behavior or output.
+- Automated checks run: command and pass/fail result.
+- Next steps: short ordered list, with `[next]`, `[later]`, or `[blocked]` tags.
+- Known risks or limitations, if any.
+- Ground-truth comparison results once the model is ready for a meaningful comparison.
+- For numerical-model changes, the physical basis and whether comparison results changed.
 
 ## Testing and validation
 
@@ -94,7 +109,11 @@ Manual, live, or hardware tests do not replace regression tests. When practical,
 For numerical or scientific behavior:
 
 - Validate against trusted references or independent checks.
-- Document reference data and assumptions.
+- Document each reference's provenance, test conditions, uncertainty, omissions, and applicability.
+- Keep screening envelopes distinct from measured ground truth; never turn a broad plausibility check into a validation claim.
+- Do not tune model equations or defaults merely to pass reference ranges. Base model changes on conservation laws, thermodynamic identities, documented component behavior, or cited correlations.
+- If calibration is needed, identify calibrated parameters, use data separate from evaluation data, and report sensitivity.
+- Add comparisons to fixtures and slice reports only when the modeled quantities and boundary conditions are sufficiently aligned to be meaningful; otherwise record the readiness gap.
 - Treat fitted coefficients, correlations, and physical claims as needing review beyond normal code correctness.
 
 For hardware-facing behavior:

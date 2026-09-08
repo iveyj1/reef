@@ -1,0 +1,44 @@
+{
+  "name": "Wu et al. 2021 R290 inverter split AC cooling observations",
+  "status": "peer-reviewed proceedings data; partial boundary conditions",
+  "applicability": "order-of-magnitude and trend comparison only",
+  "source": {
+    "citation": "Guoqiang Wu, Guoyuan Ma, Shuxue Xu, Yuexuan Gong, Xiaoya Jia, Shuailing Liu, Experimental study on the performance of inverter air conditioner using R290, Energy Proceedings, Vol. 19, 2021.",
+    "doi": "10.46855/energy-proceedings-9279",
+    "landing_url": "https://www.energy-proceedings.org/experimental-study-on-the-performance-of-inverter-air-conditioner-using-r290/",
+    "pdf_url": "https://www.energy-proceedings.org/wp-content/uploads/icae2021/1642517108.pdf",
+    "retrieved_at": "2026-09-06",
+    "pdf_sha256": "eeb261376dfbb617f6e5a4a0758545827205cf9a7b257767a4c3abc1d378320f",
+    "reported_test_method": "Split inverter AC tested in an enthalpy-difference chamber; outlet duct velocity, temperature, and relative humidity used for air-enthalpy capacity.",
+    "limitations": [
+      "Indoor inlet condition, airflow, refrigerant charge, displacement, UA, compressor frequency, superheat, and subcooling are not numerically reported in accessible text.",
+      "The modeled fixed-displacement cycle is not the tested inverter control system.",
+      "Endpoint ranges below span outdoor temperatures rather than repeat uncertainty.",
+      "Values are text-reported rounded results; figures were not digitized."
+    ]
+  },
+  "reported_system": {
+    "refrigerant": "R290",
+    "rated_cooling_capacity_w": 2600.0,
+    "system_type": "split inverter air conditioner"
+  },
+  "inputs": {
+    "outdoor_temperature_c_range": [29.0, 43.0],
+    "comparison_model_outdoor_temperature_c": 35.0,
+    "indoor_condition": null
+  },
+  "expected_ranges": {
+    "cooling_capacity_w": [2960.0, 3330.0],
+    "compressor_discharge_temperature_c": [58.7, 74.3]
+  },
+  "reported_but_not_directly_comparable_ranges": {
+    "unit_electrical_power_w": [1473.0, 1546.0],
+    "unit_eer_w_per_w": [1.91, 2.26],
+    "evaporator_air_outlet_dry_bulb_c": [7.4, 12.0]
+  },
+  "non_comparability_reasons": {
+    "unit_electrical_power_w": "The model omits indoor and outdoor fan/control power.",
+    "unit_eer_w_per_w": "The model reports cooling divided by compressor electrical input, not whole-unit EER.",
+    "evaporator_air_outlet_dry_bulb_c": "The paper does not report the indoor inlet condition or airflow needed to align this quantity."
+  }
+}

@@ -12,10 +12,11 @@ The simulator shall support engineering exploration of a residential air-conditi
 
 - Residential air-conditioning vapor-compression cycle.
 - Steady-state operation.
-- R290 refrigerant.
+- R290 refrigerant as the initial implementation target. Another CoolProp-supported refrigerant may be used for validation if a materially better public system dataset is available; such a case shall be identified as a validation variant rather than silently substituted.
 - Constant evaporator pressure control.
-- Configurable refrigerant charge as an input and reporting/checking quantity.
+- Configurable refrigerant charge as an input and approximate reporting/checking quantity; charge does not determine the v0.1 operating point.
 - Compressor, evaporator, condenser, expansion valve, and liquid receiver/reservoir components.
+- Efficiency-based compressor operation and map-driven operation when source/rating conditions match exactly.
 - UA-based evaporator and condenser models.
 - Moist-air evaporator inlet/outlet calculations.
 - Basic refrigerant inventory estimates by component.
@@ -29,10 +30,10 @@ The simulator shall support engineering exploration of a residential air-conditi
 - Refrigeration cabinet/freezer/enclosure thermal model.
 - Constant-superheat TXV control loop.
 - Capillary tube or fixed-orifice flow model.
-- Charge-coupled operating point solution.
+- Charge-coupled operating point solution and validated actual undercharge/overcharge diagnosis.
 - Detailed heat-exchanger geometry and circuiting.
 - Refrigerant pressure drops.
-- Compressor maps.
+- Automatic correction of compressor maps to unmatched suction conditions, subcooling, speed, or extrapolated pressure ranges.
 - Frost, defrost, condensate retention, or coil wetting dynamics.
 - Oil circulation or oil/refrigerant property effects.
 - Multi-refrigerant support beyond R290.
@@ -64,8 +65,9 @@ The v0.1 system is a single-stage vapor-compression cycle:
 
 ### 4.3 Refrigerant properties
 
-- The simulator shall support refrigerant `R290`.
-- The simulator should use a validated property backend, preferably CoolProp, for pressure, temperature, enthalpy, entropy, density, saturation, and quality calculations.
+- The simulator shall support refrigerant `R290` for the primary v0.1 scenario.
+- A validation-only scenario may use another refrigerant when its reference data is substantially more complete, provided the refrigerant property backend supports it and the comparison is labeled accordingly.
+- The simulator shall use a validated property backend, preferably CoolProp, for engineering results and ground-truth comparisons. Simplified property backends may be used only for deterministic software tests and shall be labeled non-engineering.
 - All internal thermodynamic calculations shall use SI units.
 
 ### 4.4 Control model
@@ -90,40 +92,74 @@ The simulator shall accept the following configuration inputs.
 
 At least one evaporator pressure definition:
 
-- `evaporator_pressure_Pa`; or
-- `evaporator_saturation_temperature_C`.
+- `evaporator_pressure_pa`; or
+- `evaporator_saturation_temperature_c`.
 
-Optional control/design inputs:
+Additional prescribed boundary/design inputs:
 
-- `superheat_K`, default implementation-dependent, recommended 5 K.
-- `subcooling_K`, default implementation-dependent, recommended 0-5 K.
+- `superheat_k`, recommended default 5 K.
+- `subcooling_k`, recommended default 3 K.
+
+In constant-evaporator-pressure v0.1 these are prescribed state assumptions, not simulated expansion-valve control outputs. Their use together with fixed compressor displacement closes the refrigerant cycle but can leave unused evaporator UA. The simulator shall report UA utilization and reject a case whose refrigerant cooling demand exceeds estimated evaporator air-side/UA capacity.
 
 #### 4.5.3 Compressor inputs
 
-- `displacement_m3_per_s` or equivalent capacity parameter.
+The compressor shall select `model: efficiency` or `model: map`.
+
+Efficiency model:
+
+- `swept_volume_m3_per_rev`.
+- `speed_rev_per_s`.
+- Derived displacement rate is swept volume times speed; naming shall distinguish geometric displacement from volumetric flow rate.
 - `isentropic_efficiency`.
 - `volumetric_efficiency`.
-- Optional `motor_efficiency` or electrical efficiency.
+- `motor_efficiency`.
+
+Map model:
+
+- `speed_rev_per_s`.
+- Validated compressor map with refrigerant, source, rating suction condition, subcooling, mass flow, and electrical input.
+- Explicit fraction of compressor electrical input transferred to the refrigerant; this value has no default.
+- Map mode shall fail outside map axes or when rating conditions do not match.
 
 #### 4.5.4 Evaporator inputs
 
-- `UA_W_per_K`.
-- `airflow_m3_per_s` or mass airflow.
-- `air_inlet_dry_bulb_C`.
-- `air_inlet_dewpoint_C` or equivalent humidity input.
+- `ua_w_per_k`.
+- `air.airflow_m3_per_s` or mass airflow.
+- `air.inlet_dry_bulb_c`.
+- `air.inlet_dewpoint_c` or equivalent humidity input.
 - Optional internal refrigerant volume for inventory estimation.
 
 #### 4.5.5 Condenser inputs
 
-- `UA_W_per_K`.
-- `airflow_m3_per_s` or mass airflow.
-- `air_inlet_dry_bulb_C`.
+- `ua_w_per_k`.
+- `air.airflow_m3_per_s` or mass airflow.
+- `air.inlet_dry_bulb_c`.
 - Optional internal refrigerant volume for inventory estimation.
 
 #### 4.5.6 Receiver inputs
 
-- `volume_m3` or `volume_L`.
+- `volume_m3`.
 - Optional initial/maximum liquid fill assumptions for inventory reporting.
+
+#### 4.5.7 Auxiliary power inputs
+
+Optional constant values:
+
+- `auxiliary_power.indoor_fan_power_w`.
+- `auxiliary_power.outdoor_fan_power_w`.
+- `auxiliary_power.controls_power_w`.
+
+Whole-unit power and EER shall be reported only when all auxiliary values are supplied. Omitted values are unknown, not zero.
+
+#### 4.5.8 Inventory uncertainty inputs
+
+Optional values, both required to enable charge-range assessment:
+
+- `inventory_uncertainty.modeled_relative_uncertainty`, in `[0, 1]`.
+- `inventory_uncertainty.unmodeled_refrigerant_volume_m3`, non-negative.
+
+Omitted values mean unknown. The simulator shall not assign undocumented defaults.
 
 ### 4.6 Runtime-changeable parameters
 
@@ -166,7 +202,8 @@ The simulator shall report:
 - Condenser heat rejection.
 - Compressor shaft power.
 - Compressor electrical power if electrical efficiency is configured.
-- COP cooling.
+- Compressor-only cooling COP, explicitly named.
+- Whole-unit electrical power and EER only when indoor fan, outdoor fan, and controls power are all configured.
 - Evaporating temperature.
 - Condensing temperature.
 - Superheat.
@@ -205,9 +242,11 @@ The simulator shall estimate and report:
 - Receiver liquid inventory.
 - Total estimated modeled inventory.
 - Configured total charge.
-- Charge surplus or deficit relative to estimated operating inventory.
+- Nominal unallocated charge after estimated receiver fill.
+- Charge compatibility classification and bounds only when inventory uncertainty inputs are complete.
+- Explicit statement that compatibility classification does not diagnose actual undercharge or overcharge.
 
-Inventory shall be marked approximate in v0.1.
+Inventory shall be marked approximate in v0.1. Heat exchanger volume shall be partitioned into thermodynamic regions using a documented physical assumption; unexplained fixed liquid fractions are not acceptable. The v0.1 implementation may use duty-weighted region volumes, midpoint properties, and homogeneous-equilibrium two-phase density while reporting assumptions and region fractions.
 
 #### 4.7.5 Diagram outputs
 
@@ -226,7 +265,7 @@ The compressor shall be modeled as a steady-flow adiabatic compressor with user-
 
 Functional behavior:
 
-- Input: suction state, discharge pressure, displacement/capacity parameter, volumetric efficiency, isentropic efficiency.
+- Input: suction state, discharge pressure, swept volume per revolution, speed, volumetric efficiency, and isentropic efficiency.
 - Calculate suction density from refrigerant properties.
 - Calculate mass flow as volumetric throughput times suction density and volumetric efficiency.
 - Calculate ideal isentropic discharge state at condenser pressure.
@@ -236,11 +275,20 @@ Functional behavior:
 Recommended equations:
 
 ```text
+displacement_rate = swept_volume_per_rev * speed_rev_per_s
 m_dot = eta_v * displacement_rate * rho_suction
 h_2s = h(p_discharge, s_suction)
 h_2 = h_1 + (h_2s - h_1) / eta_isentropic
 W_dot = m_dot * (h_2 - h_1)
 ```
+
+Map mode behavior:
+
+- Interpolate mass flow, electrical input, and optional reported capacity within a complete map grid.
+- Require exact refrigerant, speed-axis bounds, suction rating convention, and subcooling compatibility.
+- Require an explicit electrical-power-to-refrigerant fraction to calculate discharge enthalpy; report the remainder as electrical power not transferred to refrigerant.
+- Solve condenser temperature within the intersection of refrigerant saturation and compressor-map limits.
+- Report map capacity separately from cycle enthalpy capacity and preserve any difference.
 
 ### 5.2 Evaporator
 
@@ -251,10 +299,11 @@ Functional behavior:
 - Refrigerant pressure is fixed by evaporator control.
 - Refrigerant outlet is vapor with configured or calculated superheat.
 - Air-side inlet condition is moist air.
-- Heat transfer is limited by UA, airflow, refrigerant saturation temperature, and available air enthalpy change.
-- If coil surface/effective refrigerant temperature is below air dewpoint, latent cooling shall be estimated.
+- Refrigerant-side cooling demand is calculated from mass flow and enthalpy rise. It shall not exceed the evaporator UA/air-side capacity estimate.
+- The simulator shall report evaporator UA capacity and utilization; unused capacity is allowed because evaporator pressure and superheat are prescribed.
+- If coil surface/effective refrigerant temperature is below air dewpoint, latent cooling shall be estimated while maintaining the total moist-air enthalpy balance.
 
-For v0.1, a simplified effectiveness/UA or LMTD-style model is acceptable if it is stable and documented.
+For v0.1, the moist-air sensible/latent split shall use a documented apparatus-dewpoint/bypass-factor formulation. Bypass factor may be calculated as `exp(-UA / air_capacity_rate)`; outlet enthalpy shall preserve total evaporator heat transfer. The model shall report bypass factor, inferred apparatus dewpoint, wet/dry status, and sensible heat ratio.
 
 ### 5.3 Condenser
 
@@ -287,7 +336,8 @@ Functional behavior:
 
 - Receive excess modeled charge after evaporator and condenser inventory estimates.
 - Report liquid inventory and available capacity.
-- Do not alter operating point in v0.1 unless explicit validation bounds are violated.
+- Report charge that cannot fit in estimated component/receiver inventory as nominal unallocated charge, not proven overcharge.
+- Do not alter the operating point in v0.1; compatibility bounds are reporting diagnostics only.
 
 ## 6. Solver design
 
@@ -315,9 +365,10 @@ The minimum v0.1 solver shall determine:
 8. Iterate condensing pressure until refrigerant heat rejection and condenser heat-transfer capability match within tolerance.
 9. Calculate expansion outlet from isenthalpic throttling.
 10. Calculate evaporator refrigerant heat absorption.
-11. Calculate evaporator air outlet condition from heat absorption and moist-air balance.
-12. Estimate component refrigerant inventory and receiver surplus/deficit.
-13. Emit outputs and diagnostics.
+11. Calculate evaporator UA/air-side capacity and reject the operating point if refrigerant demand exceeds it.
+12. Calculate evaporator air outlet condition from heat absorption and moist-air balance.
+13. Estimate component refrigerant inventory, receiver fill, and nominal unallocated charge.
+14. Emit outputs and diagnostics, including evaporator UA utilization and energy residual.
 
 ### 6.3 Numerical requirements
 
@@ -341,30 +392,34 @@ refrigerant: R290
 charge_kg: 0.35
 
 control:
-  evaporator_saturation_temperature_C: 5.0
-  superheat_K: 5.0
-  subcooling_K: 3.0
+  evaporator_saturation_temperature_c: 5.0
+  superheat_k: 5.0
+  subcooling_k: 3.0
 
 compressor:
-  displacement_m3_per_s: 0.000018
+  swept_volume_m3_per_rev: 0.000025
+  speed_rev_per_s: 60
   isentropic_efficiency: 0.65
   volumetric_efficiency: 0.75
+  motor_efficiency: 0.90
 
 evaporator:
-  UA_W_per_K: 900
-  airflow_m3_per_s: 0.45
-  air_inlet_dry_bulb_C: 27
-  air_inlet_dewpoint_C: 16
-  internal_volume_L: 0.8
+  ua_w_per_k: 900
+  air:
+    airflow_m3_per_s: 0.19
+    inlet_dry_bulb_c: 26.7
+    inlet_dewpoint_c: 15.6
+  internal_volume_m3: 0.0008
 
 condenser:
-  UA_W_per_K: 1200
-  airflow_m3_per_s: 0.65
-  air_inlet_dry_bulb_C: 35
-  internal_volume_L: 1.0
+  ua_w_per_k: 700
+  air:
+    airflow_m3_per_s: 0.50
+    inlet_dry_bulb_c: 35
+  internal_volume_m3: 0.0010
 
 receiver:
-  volume_L: 0.3
+  volume_m3: 0.0003
 ```
 
 ### 7.2 Result format
@@ -391,7 +446,8 @@ A v0.1 implementation is acceptable when it can:
 - Produce positive compressor power for cooling operation.
 - Produce positive cooling capacity under normal AC boundary conditions.
 - Conserve refrigerant-side energy across compressor, condenser, expansion valve, and evaporator within solver tolerance.
-- Produce plausible air-side outlet states without supersaturation or impossible humidity values.
+- Produce plausible air-side outlet states without supersaturation or impossible humidity values and conserve the moist-air enthalpy balance within tolerance.
+- Reject operation above the estimated evaporator UA/air-side capacity.
 - Report inventory estimates and clearly mark them approximate.
 - Provide diagram-ready P-h and T-s point data.
 
@@ -401,10 +457,10 @@ Potential v0.2 features include:
 
 - Constant superheat expansion-valve control.
 - Capillary tube or fixed-orifice flow model.
-- Charge-coupled operating point solution.
+- Charge-coupled operating point solution and validated actual undercharge/overcharge diagnosis.
 - Residential refrigeration cabinet/enclosure model.
 - Transient simulation.
-- Compressor map support.
+- Compressor-map correction outside supplied axes or rating suction/liquid conditions.
 - Pressure-drop models.
 - Detailed heat-exchanger geometry.
 - Additional refrigerants.
@@ -413,3 +469,5 @@ Potential v0.2 features include:
 ## 10. Design principle
 
 Version 0.1 shall favor stable calculations, transparent assumptions, and extensibility over high-fidelity component detail. Refrigerant charge shall be treated as an approximate reporting and diagnostic quantity, not the primary determinant of the operating point.
+
+Reference comparisons shall preserve discrepancies. Model equations and defaults shall not be altered solely to fit ground truth. Changes require a physical basis such as conservation laws, thermodynamic identities, documented component behavior, or cited correlations. Screening envelopes shall not be represented as measured validation data.

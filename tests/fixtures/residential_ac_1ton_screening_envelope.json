@@ -1,0 +1,34 @@
+{
+  "name": "Residential AC one-ton order-of-magnitude screening envelope",
+  "status": "non-authoritative engineering screening data",
+  "source": {
+    "basis": "Common nominal one-ton capacity and residential AC rating-point conditions",
+    "limitations": [
+      "Not measurements from one identified R290 appliance",
+      "Wet-bulb was converted approximately to 15.6 C dewpoint",
+      "Ranges combine equipment of different efficiencies",
+      "Must not be reported as model validation ground truth"
+    ]
+  },
+  "inputs": {
+    "evaporator_air_inlet_dry_bulb_c": 26.7,
+    "evaporator_air_inlet_wet_bulb_c": 19.4,
+    "evaporator_air_inlet_dewpoint_c_approx": 15.6,
+    "condenser_air_inlet_dry_bulb_c": 35.0,
+    "nominal_evaporator_airflow_m3_per_s": 0.19
+  },
+  "expected_ranges": {
+    "cooling_capacity_w": [2500.0, 4500.0],
+    "compressor_electrical_power_w": [700.0, 1600.0],
+    "evaporating_temperature_c": [0.0, 10.0],
+    "condensing_temperature_c": [42.0, 65.0],
+    "evaporator_air_delta_t_k": [6.0, 16.0],
+    "condenser_air_delta_t_k": [5.0, 22.0]
+  },
+  "reported_but_not_directly_comparable_ranges": {
+    "whole_unit_eer_w_per_w": [2.2, 4.8]
+  },
+  "non_comparability_reasons": {
+    "whole_unit_eer_w_per_w": "The nominal scenario does not supply measured indoor fan, outdoor fan, and controls power."
+  }
+}
