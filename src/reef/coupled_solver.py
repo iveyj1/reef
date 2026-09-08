@@ -15,7 +15,7 @@ from .cycle import (
 from .errors import SimulationError
 from .expansion_device import ExpansionDeviceOperatingPoint, IncompressibleOrificeExpansionDevice
 from .heat_exchangers import evaluate_evaporator_air
-from .properties import RefrigerantBackend, RefrigerantState
+from .properties import RefrigerantBackend, RefrigerantState, per_solve_cached_backend
 from .reporting import SolvedOperatingPoint, assemble_result
 
 
@@ -77,6 +77,7 @@ def solve_residential_ac_coupled(
     solver_config.validate()
     if backend is None:
         raise ValueError("a refrigerant property backend is required; use CoolPropBackend for engineering results")
+    backend = per_solve_cached_backend(backend)
     target_superheat = config.control.superheat_k
     if not solver_config.minimum_superheat_k <= target_superheat <= solver_config.maximum_superheat_k:
         raise ValueError("configured superheat target is outside coupled solver superheat bounds")

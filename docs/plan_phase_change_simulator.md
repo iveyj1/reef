@@ -198,11 +198,19 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Kept cycle solving separate from air evaluation, inventory, diagrams, and JSON reporting.
 - Retained result schema 1.0 and existing numerical behavior within roundoff.
 
-### [next] Slice 24: v0.2 architecture and model audit
+### [done] Slice 24: v0.2 architecture, model, and property-call audit
 
-- Re-audit coupled equations, regime behavior, configuration, and output semantics.
-- Profile property calls and identify safe caching opportunities without hidden state.
-- Decide what remains before a v0.2 preview tag versus predictive validation.
+- Re-audited coupled closure, regimes, configuration, outputs, architecture, and validation readiness.
+- Classified the implementation as suitable for a development preview, not predictive engineering release.
+- Profiled fixed and coupled CoolProp property calls.
+- Added exact per-solve property memoization with no rounded keys or cross-run state.
+- Reduced nominal coupled backend calls from 4553 to 2283 and representative runtime from 0.985 s to 0.665 s without numerical changes.
+
+### [next] Slice 25: nested numerical diagnostics and map boundary
+
+- Return typed condenser solve diagnostics including iterations and final bracket.
+- Expose all numerical bounds used by coupled closure.
+- Add explicit coupled-map support/rejection tests for superheat and fixed-return-gas conventions.
 
 ### [later] Validation and interface work
 

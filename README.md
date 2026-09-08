@@ -29,6 +29,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 - [User guide and model overview](docs/user_guide.md)
 - [v0.1 requirements and architecture audit](docs/v0_1_requirements_architecture_audit.md)
+- [v0.2 architecture and model audit](docs/v0_2_architecture_model_audit.md)
 - [Requirements and functional design](requirements/phase_change_refrigeration_simulator_v0_1.md)
 - [Development slice reports](docs/slice_reports/)
 

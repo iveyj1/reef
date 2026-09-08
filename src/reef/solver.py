@@ -7,7 +7,7 @@ from .compressor_map import CompressorMap
 from .config import SimulationConfig
 from .cycle import evaluate_cycle_at_condensing_temperature, solve_condensing_temperature
 from .errors import SimulationError
-from .properties import RefrigerantBackend
+from .properties import RefrigerantBackend, per_solve_cached_backend
 from .reporting import SolvedOperatingPoint, assemble_result
 
 
@@ -21,6 +21,7 @@ def solve_residential_ac(
     config.validate()
     if backend is None:
         raise ValueError("a refrigerant property backend is required; use CoolPropBackend for engineering results")
+    backend = per_solve_cached_backend(backend)
     compressor_model = build_compressor_model(config, compressor_map, map_power_to_refrigerant_fraction)
 
     evaporator_pressure = _evaporator_pressure(config, backend)

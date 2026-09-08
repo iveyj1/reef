@@ -40,6 +40,46 @@ class RefrigerantBackend:
         raise NotImplementedError
 
 
+class CachedRefrigerantBackend(RefrigerantBackend):
+    """Per-solve memoization for deterministic refrigerant property queries."""
+
+    def __init__(self, backend: RefrigerantBackend) -> None:
+        self.backend = backend
+        self.name = backend.name
+        self._cache: dict[tuple[object, ...], object] = {}
+
+    def maximum_saturation_temperature(self) -> float:
+        return self._cached(("maximum_saturation_temperature",), self.backend.maximum_saturation_temperature)
+
+    def saturation_pressure(self, temperature_k: float) -> float:
+        return self._cached(("saturation_pressure", temperature_k), self.backend.saturation_pressure, temperature_k)
+
+    def saturation_temperature(self, pressure_pa: float) -> float:
+        return self._cached(("saturation_temperature", pressure_pa), self.backend.saturation_temperature, pressure_pa)
+
+    def state_pt(self, pressure_pa: float, temperature_k: float) -> RefrigerantState:
+        return self._cached(("state_pt", pressure_pa, temperature_k), self.backend.state_pt, pressure_pa, temperature_k)
+
+    def state_pq(self, pressure_pa: float, quality: float) -> RefrigerantState:
+        return self._cached(("state_pq", pressure_pa, quality), self.backend.state_pq, pressure_pa, quality)
+
+    def state_ph(self, pressure_pa: float, enthalpy_j_per_kg: float) -> RefrigerantState:
+        return self._cached(("state_ph", pressure_pa, enthalpy_j_per_kg), self.backend.state_ph, pressure_pa, enthalpy_j_per_kg)
+
+    def enthalpy_ps(self, pressure_pa: float, entropy_j_per_kg_k: float) -> float:
+        return self._cached(("enthalpy_ps", pressure_pa, entropy_j_per_kg_k), self.backend.enthalpy_ps, pressure_pa, entropy_j_per_kg_k)
+
+    def _cached(self, key: tuple[object, ...], function, *args):
+        if key not in self._cache:
+            self._cache[key] = function(*args)
+        return self._cache[key]  # type: ignore[return-value]
+
+
+def per_solve_cached_backend(backend: RefrigerantBackend) -> CachedRefrigerantBackend:
+    base = backend.backend if isinstance(backend, CachedRefrigerantBackend) else backend
+    return CachedRefrigerantBackend(base)
+
+
 class IdealR290Backend(RefrigerantBackend):
     """Deterministic R290-like backend for tests and development.
 
