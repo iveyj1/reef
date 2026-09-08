@@ -175,11 +175,18 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Rejected impossible dewpoint ordering instead of silently clamping it.
 - Required evaporator humidity and defined omitted condenser humidity as an explicit dry-air sensible-only convention.
 
-### [next] Slice 21: heat-exchanger component boundaries
+### [done] Slice 21: heat-exchanger component boundaries
 
-- Separate shared condenser and evaporator calculations from private v0.1 solver functions.
-- Introduce typed component operating-point results without changing JSON outputs.
-- Remove coupled solver imports of private solver implementation functions.
+- Moved evaporator air/UA, condenser UA capacity, and condenser air calculations into `heat_exchangers.py`.
+- Added typed frozen evaporator and condenser air operating-point results.
+- Kept dictionary conversion at the existing JSON reporting boundary.
+- Removed coupled solver dependence on the private v0.1 evaporator function without changing equations or outputs.
+
+### [next] Slice 22: refrigerant cycle and condenser-solver boundary
+
+- Extract cycle-at-condensing-condition evaluation into a typed result.
+- Move bounded condenser root solving out of the v0.1 reporting solver.
+- Remove the remaining coupled solver imports of private v0.1 solver functions.
 
 ### [later] Validation and interface work
 

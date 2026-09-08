@@ -8,11 +8,11 @@ from .compressor import CompressorModel, build_compressor_model
 from .compressor_map import CompressorMap
 from .config import ControlConfig, SimulationConfig
 from .expansion_device import ExpansionDeviceOperatingPoint, IncompressibleOrificeExpansionDevice
+from .heat_exchangers import evaluate_evaporator_air
 from .properties import RefrigerantBackend
 from .solver import (
     SimulationError,
     _cycle_at_condensing_temperature,
-    _evaporator_air,
     _solve_condensing_temperature,
     solve_residential_ac,
 )
@@ -242,14 +242,14 @@ def _solve_evaporator_balance(
         cooling_capacity = cycle["mass_flow_kg_s"] * (
             suction.enthalpy_j_per_kg - expansion_outlet.enthalpy_j_per_kg
         )
-        evaporator_air = _evaporator_air(config, cooling_capacity, t_evap)
+        evaporator_air = evaluate_evaporator_air(config, cooling_capacity, t_evap)
         return _EvaporatorSolvedPoint(
             evaporating_temperature_c=evaporating_temperature_c,
             evaporating_pressure_pa=p_evap,
             superheat_k=superheat_k,
             cycle=cycle,
             cooling_capacity_w=cooling_capacity,
-            evaporator_residual_w=cooling_capacity - evaporator_air["ua_capacity_limit_w"],
+            evaporator_residual_w=cooling_capacity - evaporator_air.ua_capacity_limit_w,
             iterations=0,
         )
 

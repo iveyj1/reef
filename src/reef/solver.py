@@ -1,21 +1,16 @@
 from __future__ import annotations
 
-from dataclasses import asdict
-from math import exp, isfinite
+from math import isfinite
 from typing import Any
 
-from .air import (
-    CP_DRY_AIR,
-    CP_WATER_VAPOR,
-    cool_air_adp_bypass,
-    heat_air_sensibly,
-    humidity_ratio_from_dewpoint,
-    moist_air_enthalpy_j_per_kg_da,
-    state_from_dry_bulb_dewpoint,
-)
 from .compressor import CompressorModel, build_compressor_model
 from .compressor_map import CompressorMap
 from .config import SimulationConfig
+from .heat_exchangers import (
+    condenser_heat_transfer_capacity_w,
+    evaluate_condenser_air,
+    evaluate_evaporator_air,
+)
 from .properties import RefrigerantBackend, RefrigerantState
 
 
@@ -56,13 +51,13 @@ def solve_residential_ac(
     cooling_capacity = m_dot * (suction.enthalpy_j_per_kg - expansion_outlet.enthalpy_j_per_kg)
     heat_rejection = m_dot * (discharge.enthalpy_j_per_kg - condenser_outlet.enthalpy_j_per_kg)
 
-    evap_air = _evaporator_air(config, cooling_capacity, t_evap)
-    if cooling_capacity > evap_air["ua_capacity_limit_w"] * (1.0 + 1e-6):
+    evap_air = evaluate_evaporator_air(config, cooling_capacity, t_evap)
+    if cooling_capacity > evap_air.ua_capacity_limit_w * (1.0 + 1e-6):
         raise SimulationError(
             "refrigerant cooling demand exceeds evaporator UA/air-side capacity: "
-            f"demand={cooling_capacity:.3f} W, limit={evap_air['ua_capacity_limit_w']:.3f} W"
+            f"demand={cooling_capacity:.3f} W, limit={evap_air.ua_capacity_limit_w:.3f} W"
         )
-    cond_air = _condenser_air(config, heat_rejection)
+    cond_air = evaluate_condenser_air(config, heat_rejection)
     inventory = _inventory(config, backend, suction, discharge, condenser_outlet, expansion_outlet)
 
     state_points = {
@@ -103,7 +98,7 @@ def solve_residential_ac(
             "subcooling_k": config.control.subcooling_k,
         },
         "state_points": state_points,
-        "air": {"evaporator": evap_air, "condenser": cond_air},
+        "air": {"evaporator": evap_air.to_dict(), "condenser": cond_air.to_dict()},
         "inventory": inventory,
         "diagram_points": {
             "ph": [{"label": name, "p_pa": state["pressure_pa"], "h_j_per_kg": state["enthalpy_j_per_kg"]} for name, state in state_points.items()],
@@ -111,11 +106,11 @@ def solve_residential_ac(
         },
         "diagnostics": {
             "condenser_energy_residual_w": cycle["condenser_energy_residual_w"],
-            "evaporator_energy_residual_w": evap_air["air_side_heat_removed_w"] - cooling_capacity,
+            "evaporator_energy_residual_w": evap_air.air_side_heat_removed_w - cooling_capacity,
             "cycle_energy_residual_w": heat_rejection - cooling_capacity - compressor_refrigerant_power,
             "compressor_energy_residual_w": compressor_refrigerant_power - m_dot * (discharge.enthalpy_j_per_kg - suction.enthalpy_j_per_kg),
             "expansion_isenthalpic_residual_j_per_kg": expansion_outlet.enthalpy_j_per_kg - condenser_outlet.enthalpy_j_per_kg,
-            "evaporator_ua_margin_w": evap_air["ua_capacity_limit_w"] - cooling_capacity,
+            "evaporator_ua_margin_w": evap_air.ua_capacity_limit_w - cooling_capacity,
             "inventory_model": "approximate v0.1 duty-weighted regions with homogeneous-equilibrium two-phase density",
             "map_reported_cooling_capacity_w": cycle["map_reported_cooling_capacity_w"],
             "map_cycle_capacity_difference_w": (
@@ -154,7 +149,7 @@ def _cycle_at_condensing_temperature(
     compressor_refrigerant_power = compressor.refrigerant_power_w
     compressor_electrical_power = compressor.electrical_power_w
     refrigerant_heat_rejection = m_dot * (discharge.enthalpy_j_per_kg - condenser_outlet.enthalpy_j_per_kg)
-    condenser_capacity = _condenser_ua_capacity(config, t_cond)
+    condenser_capacity = condenser_heat_transfer_capacity_w(config, t_cond)
     return {
         "discharge": discharge,
         "condenser_outlet": condenser_outlet,
@@ -168,17 +163,6 @@ def _cycle_at_condensing_temperature(
         "condenser_capacity_w": condenser_capacity,
         "condenser_energy_residual_w": refrigerant_heat_rejection - condenser_capacity,
     }
-
-
-def _condenser_ua_capacity(config: SimulationConfig, t_cond: float) -> float:
-    inlet = state_from_dry_bulb_dewpoint(
-        config.condenser.air.inlet_dry_bulb_c,
-        config.condenser.air.inlet_dewpoint_c,
-    )
-    dry_air_m_dot = inlet.density_kg_per_m3 * config.condenser.air.airflow_m3_per_s / (1.0 + inlet.humidity_ratio)
-    c_air = dry_air_m_dot * (CP_DRY_AIR + inlet.humidity_ratio * CP_WATER_VAPOR)
-    effectiveness = 1.0 - exp(-config.condenser.ua_w_per_k / c_air)
-    return max(0.0, effectiveness * c_air * (t_cond - 273.15 - inlet.dry_bulb_c))
 
 
 def _solve_condensing_temperature(
@@ -228,48 +212,6 @@ def _solve_condensing_temperature(
     if not isfinite(result):
         raise SimulationError("condenser solve produced non-finite result")
     return result
-
-
-def _evaporator_air(config: SimulationConfig, cooling_capacity_w: float, refrigerant_saturation_temperature_k: float) -> dict[str, Any]:
-    inlet = state_from_dry_bulb_dewpoint(
-        config.evaporator.air.inlet_dry_bulb_c,
-        config.evaporator.air.inlet_dewpoint_c,
-    )
-    dry_air_m_dot = inlet.density_kg_per_m3 * config.evaporator.air.airflow_m3_per_s / (1.0 + inlet.humidity_ratio)
-    c_air = dry_air_m_dot * (CP_DRY_AIR + inlet.humidity_ratio * CP_WATER_VAPOR)
-    effectiveness = 1.0 - exp(-config.evaporator.ua_w_per_k / c_air)
-    surface_c = refrigerant_saturation_temperature_k - 273.15
-    surface_w = humidity_ratio_from_dewpoint(surface_c)
-    surface_h = moist_air_enthalpy_j_per_kg_da(surface_c, surface_w)
-    ua_capacity_limit = effectiveness * dry_air_m_dot * max(0.0, inlet.enthalpy_j_per_kg_da - surface_h)
-    outlet, coil_process = cool_air_adp_bypass(
-        inlet, cooling_capacity_w, dry_air_m_dot, config.evaporator.ua_w_per_k
-    )
-    air_side_heat = dry_air_m_dot * (inlet.enthalpy_j_per_kg_da - outlet.enthalpy_j_per_kg_da)
-    sensible = air_side_heat * coil_process["sensible_heat_ratio"]
-    latent = max(0.0, air_side_heat - sensible)
-    return {
-        "inlet": asdict(inlet),
-        "outlet": asdict(outlet),
-        "total_cooling_w": cooling_capacity_w,
-        "air_side_heat_removed_w": air_side_heat,
-        "sensible_cooling_w": sensible,
-        "latent_cooling_w": latent,
-        "ua_capacity_limit_w": ua_capacity_limit,
-        "ua_utilization": cooling_capacity_w / ua_capacity_limit if ua_capacity_limit > 0 else None,
-        "coil_process_model": "apparatus_dewpoint_bypass_factor",
-        **coil_process,
-    }
-
-
-def _condenser_air(config: SimulationConfig, heat_rejection_w: float) -> dict[str, Any]:
-    inlet = state_from_dry_bulb_dewpoint(
-        config.condenser.air.inlet_dry_bulb_c,
-        config.condenser.air.inlet_dewpoint_c,
-    )
-    dry_air_m_dot = inlet.density_kg_per_m3 * config.condenser.air.airflow_m3_per_s / (1.0 + inlet.humidity_ratio)
-    outlet = heat_air_sensibly(inlet, heat_rejection_w, dry_air_m_dot)
-    return {"inlet": asdict(inlet), "outlet": asdict(outlet), "air_side_heat_gain_w": heat_rejection_w}
 
 
 def _inventory(
