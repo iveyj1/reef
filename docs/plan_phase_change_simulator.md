@@ -128,13 +128,15 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Kept v0.1 public inputs, JSON output, and nominal CoolProp numbers unchanged.
 - Added direct tests for both compressor implementations.
 
-### [next] Slice 15: expansion-device evidence and contract
+### [done] Slice 15: expansion-device baseline and contract
 
-- Select a documented pressure-flow basis appropriate for an R290 TXV screening model.
-- Define units, coefficient provenance, opening limits, flashing assumptions, and failure behavior.
-- Implement and independently test the valve equation before cycle coupling.
+- Selected the open-source ThermoCycle incompressible-inlet quadratic valve relation as a transparent baseline.
+- Added a typed expansion-device configuration and operating-point contract.
+- Required explicit hydraulic effective area and opening limits; no valve-size default was introduced.
+- Added fail-closed inlet-phase, pressure-direction, bounds, and finite-value checks.
+- Documented that flashing/choking omission prevents valve-sizing or system-validation claims.
 
-### [later] Slice 16: bounded regulating-regime coupled solve
+### [next] Slice 16: bounded regulating-regime coupled solve
 
 - Solve evaporating temperature, condensing temperature, and valve opening.
 - Enforce compressor/valve mass continuity and both heat-exchanger balances.

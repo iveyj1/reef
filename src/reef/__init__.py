@@ -18,6 +18,11 @@ from .config import (
     ReceiverConfig,
     SimulationConfig,
 )
+from .expansion_device import (
+    ExpansionDeviceConfig,
+    ExpansionDeviceOperatingPoint,
+    IncompressibleOrificeExpansionDevice,
+)
 from .io import config_from_mapping, load_config_json, result_to_json
 from .properties import CoolPropBackend, IdealR290Backend
 from .solver import SimulationError, solve_residential_ac
@@ -35,7 +40,10 @@ __all__ = [
     "ControlConfig",
     "CoolPropBackend",
     "EvaporatorConfig",
+    "ExpansionDeviceConfig",
+    "ExpansionDeviceOperatingPoint",
     "IdealR290Backend",
+    "IncompressibleOrificeExpansionDevice",
     "InventoryUncertaintyConfig",
     "config_from_mapping",
     "load_compressor_map_json",
