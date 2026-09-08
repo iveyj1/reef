@@ -11,6 +11,10 @@ dependencies = ["CoolProp>=8.0"]
 
 [project.scripts]
 reef-sim = "reef.cli:main"
+reef-web = "reef.web:main"
+
+[tool.setuptools.package-data]
+reef = ["web/*.html"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

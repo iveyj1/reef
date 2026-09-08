@@ -1,0 +1,80 @@
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from reef import IdealR290Backend, load_scenario_json
+from reef.web import MAX_REQUEST_BYTES, WebApplication, _handler_class, application_options, execute_sweep_request
+
+
+class WebScenarioExplorerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.application = WebApplication(
+            load_scenario_json("examples/coupled_v0_2.json"),
+            IdealR290Backend(),
+        )
+
+    def test_request_executor_returns_baseline_and_fault_series(self):
+        response = execute_sweep_request(
+            self.application,
+            {
+                "parameter": "condenser.air.inlet_dry_bulb_c",
+                "values": [30.0, 35.0],
+                "fault": {
+                    "kind": "condenser_airflow_remaining_fraction",
+                    "value": 0.7,
+                },
+            },
+        )
+        self.assertFalse(response["validation_claim_allowed"])
+        self.assertEqual(response["baseline"]["point_count"], 2)
+        self.assertEqual(response["modified"]["point_count"], 2)
+        self.assertEqual(
+            response["modified"]["applied_faults"][0]["changed_parameter"],
+            "condenser.air.airflow_m3_per_s",
+        )
+
+    def test_options_expose_charge_as_inventory_only(self):
+        options = application_options(self.application)
+        charge = next(item for item in options["parameters"] if item["path"] == "charge_kg")
+        self.assertEqual(charge["effect_scope"], "inventory_only")
+        self.assertFalse(options["validation_claim_allowed"])
+
+    def test_local_http_page_api_and_request_limit(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _handler_class(self.application))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        try:
+            with urlopen(base + "/", timeout=5) as response:
+                page = response.read().decode("utf-8")
+            self.assertIn("Reef Steady-State Scenario Explorer", page)
+            self.assertIn("Run sweep", page)
+            self.assertIn("Charge changes affect inventory only", page)
+
+            with urlopen(base + "/api/options", timeout=5) as response:
+                options = json.load(response)
+            self.assertEqual(options["cycle_model"], "coupled_txv_v0_2")
+
+            oversized = Request(
+                base + "/api/sweep",
+                data=b"x" * (MAX_REQUEST_BYTES + 1),
+                method="POST",
+            )
+            try:
+                urlopen(oversized, timeout=5)
+                self.fail("oversized request should fail")
+            except HTTPError as exc:
+                self.assertEqual(exc.code, 400)
+                exc.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    unittest.main()

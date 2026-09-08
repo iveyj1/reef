@@ -226,11 +226,20 @@ Goal: provide an honest simulation and what-if interface for ambient and paramet
 - Marked charge overrides as not performance coupled.
 - Added a CoolProp ambient/fouled-condenser demonstration.
 
-### [next] Slice 27: initial web scenario explorer
+### [done] Slice 27: initial web scenario explorer
 
-- Add an optional lightweight web UI dependency and application entry point.
-- Provide baseline/coupled selection, ambient sweep, fault controls, performance plots, point details, failures, and downloads.
-- Keep all calculations in the tested explorer API.
+- Added a dependency-free loopback-only web server and packaged browser application.
+- Added ambient/parameter range controls and one explicit fault control.
+- Added baseline-versus-fault performance plots, point table, selected-point details, and failure visibility.
+- Added complete JSON and flattened CSV downloads.
+- Kept calculations in the tested scenario explorer API and enforced request/route limits.
+
+### [next] Slice 28: parameter visibility and two-axis UI
+
+- Show the loaded baseline component/control parameters and provenance assumptions.
+- Add controlled baseline parameter editing without unrestricted object mutation.
+- Add two-axis heatmap/table support using the existing two-dimensional sweep API.
+- Improve unit labels and fault-specific value guidance.
 
 ### [later] Preview acceptance and schema
 

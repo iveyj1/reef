@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reef Scenario Explorer</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#17212b;background:#eef2f5}body{margin:0}header{background:#12384a;color:white;padding:1rem 1.5rem}header h1{margin:0;font-size:1.45rem}.warning{background:#fff3cd;border-left:5px solid #d99800;padding:.7rem 1rem;font-size:.9rem}main{padding:1rem;max-width:1500px;margin:auto}.panel{background:white;border-radius:6px;padding:1rem;margin-bottom:1rem;box-shadow:0 1px 4px #0002}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem}.field label{display:block;font-size:.8rem;font-weight:650;margin-bottom:.25rem}.field input,.field select{width:100%;box-sizing:border-box;padding:.45rem;border:1px solid #9ba9b2;border-radius:4px}button{background:#126782;color:white;border:0;border-radius:4px;padding:.55rem .9rem;cursor:pointer}button.secondary{background:#52656f}button:disabled{opacity:.5}.actions{display:flex;gap:.6rem;align-items:end}.summary{display:flex;gap:1.5rem;flex-wrap:wrap}.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:.8rem}.chart{background:white;border:1px solid #d8e0e5;border-radius:5px;padding:.5rem}.chart h3{font-size:.9rem;margin:.2rem}.chart svg{width:100%;height:210px}.axis{stroke:#60747f;stroke-width:1}.baseline{fill:none;stroke:#126782;stroke-width:2}.modified{fill:none;stroke:#df7627;stroke-width:2}.dot-base{fill:#126782}.dot-mod{fill:#df7627}.legend{font-size:.75rem}table{width:100%;border-collapse:collapse;font-size:.82rem}th,td{text-align:left;padding:.4rem;border-bottom:1px solid #d8e0e5}tr.failed{background:#ffe5e5}tr.selectable{cursor:pointer}tr.selectable:hover{background:#e8f4f8}pre{white-space:pre-wrap;max-height:450px;overflow:auto;background:#0f2028;color:#d8edf4;padding:.8rem;border-radius:4px;font-size:.76rem}.status-error{color:#a20d0d;font-weight:650}.muted{color:#52656f;font-size:.8rem}@media(max-width:600px){main{padding:.5rem}.charts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Reef Steady-State Scenario Explorer</h1><div id="model-meta"></div></header>
+<div class="warning"><strong>Exploratory model.</strong> Sweep points are independent steady states, not a time series. Faults are parameter changes, not diagnoses. Charge changes affect inventory only. No validation, safety, or R290 charge approval is provided.</div>
+<main>
+<section class="panel">
+  <div class="controls">
+    <div class="field"><label for="parameter">Sweep parameter</label><select id="parameter"></select><div id="scope" class="muted"></div></div>
+    <div class="field"><label for="start">Start</label><input id="start" type="number" step="any" value="30"></div>
+    <div class="field"><label for="stop">Stop</label><input id="stop" type="number" step="any" value="45"></div>
+    <div class="field"><label for="count">Points (1–101)</label><input id="count" type="number" min="1" max="101" value="4"></div>
+    <div class="field"><label for="fault">Fault scenario</label><select id="fault"><option value="">None</option></select></div>
+    <div class="field"><label for="fault-value">Fault value</label><input id="fault-value" type="number" step="any" value="0.7"></div>
+    <div class="actions"><button id="run">Run sweep</button><button id="json" class="secondary" disabled>JSON</button><button id="csv" class="secondary" disabled>CSV</button></div>
+  </div>
+  <p id="request-status" class="muted"></p>
+</section>
+<section id="results" hidden>
+  <section class="panel"><div id="summary" class="summary"></div></section>
+  <section id="charts" class="charts"></section>
+  <section class="panel"><h2>Points</h2><div style="overflow:auto"><table><thead><tr><th>Series</th><th>Coordinate</th><th>Status</th><th>Capacity W</th><th>Power W</th><th>COP</th><th>Evap °C</th><th>Cond °C</th><th>Valve/regime or error</th></tr></thead><tbody id="point-rows"></tbody></table></div></section>
+  <section class="panel"><h2>Selected point details</h2><p class="muted">Select a successful table row. State points, P–h/T–s coordinates, assumptions, inventory, and residuals are included.</p><pre id="details">No point selected.</pre></section>
+</section>
+</main>
+<script>
+const metrics=[
+ ['cooling_capacity_w','Cooling capacity (W)'],['compressor_electrical_power_w','Compressor input (W)'],
+ ['compressor_cop_cooling','Compressor COP (W/W)'],['evaporating_temperature_c','Evaporating temperature (°C)'],
+ ['condensing_temperature_c','Condensing temperature (°C)']];
+let options=null,lastResponse=null;
+const $=id=>document.getElementById(id);
+function finiteValues(start,stop,count){if(!Number.isFinite(start)||!Number.isFinite(stop)||!Number.isInteger(count)||count<1||count>101)throw Error('Enter finite bounds and 1–101 integer points.');if(count===1)return[start];return Array.from({length:count},(_,i)=>start+(stop-start)*i/(count-1));}
+async function init(){const response=await fetch('/api/options');options=await response.json();$('model-meta').textContent=`${options.cycle_model} · ${options.backend}`;for(const p of options.parameters){const o=document.createElement('option');o.value=p.path;o.textContent=p.path;o.dataset.scope=p.effect_scope;$('parameter').append(o)}$('parameter').value='condenser.air.inlet_dry_bulb_c';for(const f of options.faults){const o=document.createElement('option');o.value=f.kind;o.textContent=f.label;$('fault').append(o)}updateScope()}
+function updateScope(){const o=$('parameter').selectedOptions[0];$('scope').textContent=o?`Effect: ${o.dataset.scope}`:''}
+$('parameter').addEventListener('change',updateScope);
+$('run').addEventListener('click',async()=>{try{const values=finiteValues(Number($('start').value),Number($('stop').value),Number($('count').value));const faultKind=$('fault').value;const payload={parameter:$('parameter').value,values,fault:faultKind?{kind:faultKind,value:Number($('fault-value').value)}:null};$('run').disabled=true;$('request-status').textContent='Solving…';const response=await fetch('/api/sweep',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(`${data.error||'Error'}: ${data.message||data.error}`);lastResponse=data;render(data);$('json').disabled=false;$('csv').disabled=false;$('request-status').textContent='Complete.'}catch(e){$('request-status').innerHTML='';const s=document.createElement('span');s.className='status-error';s.textContent=e.message;$('request-status').append(s)}finally{$('run').disabled=false}});
+function successful(series){return series.points.filter(p=>p.success&&p.result)}
+function render(data){$('results').hidden=false;const all=[['Baseline',data.baseline],...(data.modified?[['Modified',data.modified]]:[])];$('summary').innerHTML='';for(const [name,s] of all){const e=document.createElement('div');e.innerHTML=`<strong>${name}</strong>: ${s.success_count} successful, ${s.failure_count} failed`;$('summary').append(e)}$('charts').innerHTML='';for(const m of metrics)drawChart(all,m);renderRows(all)}
+function drawChart(series,metric){const [key,label]=metric;const samples=[];for(const [name,s] of series)for(const p of successful(s))samples.push({name,x:Object.values(p.coordinates)[0],y:p.result.performance[key]});if(!samples.length)return;const xs=samples.map(p=>p.x),ys=samples.map(p=>p.y);let xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);if(xmin===xmax){xmin-=.5;xmax+=.5}if(ymin===ymax){ymin-=.5;ymax+=.5}const W=400,H=210,pad=42,sx=x=>pad+(x-xmin)/(xmax-xmin)*(W-pad-10),sy=y=>H-pad-(y-ymin)/(ymax-ymin)*(H-pad-12);const box=document.createElement('div');box.className='chart';const title=document.createElement('h3');title.textContent=label;box.append(title);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=`<line class="axis" x1="${pad}" y1="8" x2="${pad}" y2="${H-pad}"/><line class="axis" x1="${pad}" y1="${H-pad}" x2="${W-8}" y2="${H-pad}"/><text x="4" y="16" class="legend">${ymax.toPrecision(4)}</text><text x="4" y="${H-pad}" class="legend">${ymin.toPrecision(4)}</text><text x="${pad}" y="${H-8}" class="legend">${xmin.toPrecision(4)}</text><text x="${W-45}" y="${H-8}" class="legend">${xmax.toPrecision(4)}</text>`;for(const [name,s] of series){const pts=successful(s).map(p=>({x:Object.values(p.coordinates)[0],y:p.result.performance[key]})).sort((a,b)=>a.x-b.x);if(!pts.length)continue;const cls=name==='Baseline'?'baseline':'modified',dot=name==='Baseline'?'dot-base':'dot-mod';const path=document.createElementNS(svg.namespaceURI,'polyline');path.setAttribute('class',cls);path.setAttribute('points',pts.map(p=>`${sx(p.x)},${sy(p.y)}`).join(' '));svg.append(path);for(const p of pts){const c=document.createElementNS(svg.namespaceURI,'circle');c.setAttribute('class',dot);c.setAttribute('cx',sx(p.x));c.setAttribute('cy',sy(p.y));c.setAttribute('r','3');svg.append(c)}}box.append(svg);const legend=document.createElement('div');legend.className='legend';legend.textContent='● baseline   ● modified';box.append(legend);$('charts').append(box)}
+function renderRows(series){const body=$('point-rows');body.innerHTML='';for(const [name,s] of series)for(const point of s.points){const row=document.createElement('tr');const coordinate=Object.entries(point.coordinates).map(([k,v])=>`${k}=${Number(v).toPrecision(5)}`).join(', ');if(!point.success){row.className='failed';appendCells(row,[name,coordinate,'FAILED','','','','','',`${point.error_type}: ${point.error_message}`])}else{const p=point.result.performance;row.className='selectable';appendCells(row,[name,coordinate,'OK',fmt(p.cooling_capacity_w),fmt(p.compressor_electrical_power_w),fmt(p.compressor_cop_cooling),fmt(p.evaporating_temperature_c),fmt(p.condensing_temperature_c),`${point.result.status.txv_regime||'—'} / ${p.expansion_device_opening_fraction===undefined?'—':fmt(p.expansion_device_opening_fraction)}`]);row.addEventListener('click',()=>{$('details').textContent=JSON.stringify(point.result,null,2)})}body.append(row)}}
+function appendCells(row,values){for(const value of values){const td=document.createElement('td');td.textContent=value;row.append(td)}}function fmt(v){return v===null||v===undefined?'—':Number(v).toPrecision(5)}
+function download(name,type,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+$('json').addEventListener('click',()=>download('reef-sweep.json','application/json',JSON.stringify(lastResponse,null,2)));
+function csvEscape(value){const text=String(value??'');return /[",\n]/.test(text)?`"${text.replaceAll('"','""')}"`:text}
+$('csv').addEventListener('click',()=>{const rows=['series,coordinate,success,capacity_w,compressor_power_w,cop,evaporating_c,condensing_c,regime,error'];for(const [name,s] of [['baseline',lastResponse.baseline],...(lastResponse.modified?[['modified',lastResponse.modified]]:[])])for(const point of s.points){const p=point.result?.performance||{};rows.push([name,JSON.stringify(point.coordinates),point.success,p.cooling_capacity_w??'',p.compressor_electrical_power_w??'',p.compressor_cop_cooling??'',p.evaporating_temperature_c??'',p.condensing_temperature_c??'',point.result?.status?.txv_regime??'',point.error_message??''].map(csvEscape).join(','))}download('reef-sweep.csv','text/csv',rows.join('\n'))});
+init().catch(e=>{$('request-status').textContent=`Initialization failed: ${e.message}`});
+</script>
+</body>
+</html>

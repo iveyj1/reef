@@ -45,3 +45,11 @@ PYTHONPATH=src python examples/scenario_sweep.py
 ```
 
 The scenario sweep API preserves failed points and supports explicit condenser/evaporator restriction, compressor-efficiency, stuck-TXV, and inventory-only charge transformations.
+
+Launch the local web explorer:
+
+```bash
+reef-web examples/coupled_v0_2.json
+```
+
+The server binds to loopback only and opens `http://127.0.0.1:8765/` by default.

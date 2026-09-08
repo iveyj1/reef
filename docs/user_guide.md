@@ -255,6 +255,27 @@ Supported faults initially transform condenser/evaporator airflow or UA, compres
 
 Run `examples/scenario_sweep.py` for a complete CoolProp example.
 
+## Local web scenario explorer
+
+After installation, launch:
+
+```bash
+reef-web examples/coupled_v0_2.json
+```
+
+The browser interface provides an ambient/parameter sweep, optional parameterized fault, baseline-versus-fault plots, a point table, complete selected-point details, and JSON/CSV downloads. Failed points remain visible in the table. Available plots include capacity, compressor input, COP, and evaporating/condensing temperatures.
+
+Useful alternatives:
+
+```bash
+reef-web examples/nominal_v0_1.json --port 9000
+reef-web examples/coupled_v0_2.json --no-browser
+```
+
+The server accepts loopback binding only and has no remote deployment or authentication support. Calculations remain in the same tested `run_sweep` API; the browser performs no thermodynamic calculations.
+
+The UI's charge control is inventory-only. It must not be interpreted as an overcharge/undercharge performance simulation. Every displayed point is an independent steady state.
+
 ## Appropriate and inappropriate uses
 
 Appropriate v0.1 uses include cycle education, sensitivity studies, component sizing screens, software integration, state-diagram generation, and preserving comparisons to reference envelopes or map data.
