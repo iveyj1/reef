@@ -152,11 +152,19 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Checked actual suction superheat in map models and failed closed when limited operation would violate map rating conditions.
 - Failed closed when no limited-regime root exists inside the supplied superheat bounds.
 
-### [next] Slice 18: operating matrix and continuation assessment
+### [done] Slice 18: operating matrix and regime continuity
 
-- Sweep indoor airflow and outdoor temperature through regulating and limited regimes.
-- Check continuity, root uniqueness indicators, bracket failures, and critical/map bounds.
-- Add a versioned coupled JSON/CLI interface only after stable matrix behavior.
+- Swept three indoor airflows and four outdoor temperatures with CoolProp.
+- Verified ordered airflow/outdoor responses and component closure over all 12 points.
+- Checked continuity across the maximum-opening/regulating transition.
+- Confirmed high-ambient cases fail with explicit condenser bracket errors before crossing critical saturation limits.
+- Preserved the lack of uniqueness proof as a reported limitation rather than inferring it from convergence.
+
+### [next] Slice 19: versioned coupled JSON/CLI interface
+
+- Add explicit coupled-cycle, valve, and numerical-bound configuration blocks.
+- Keep v0.1 fixed-suction scenarios backward compatible.
+- Make output model/schema version explicit and add CLI integration tests.
 
 ### [later] Validation and interface work
 
