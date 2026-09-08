@@ -190,11 +190,19 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Removed all coupled solver imports of private v0.1 implementation functions except the public fixed-suction solve used for final reporting.
 - Preserved condenser equations, bounds, tolerances, errors, and JSON outputs.
 
-### [next] Slice 23: reporting and inventory separation
+### [done] Slice 23: reporting and inventory separation
 
-- Stop re-running the fixed-suction solver solely to assemble coupled output.
-- Extract shared operating-point reporting and inventory boundaries.
-- Introduce typed top-level internal results while retaining result schema 1.0.
+- Stopped re-running the fixed-suction solver after coupled convergence.
+- Moved inventory estimation into a typed `InventoryEstimate` boundary.
+- Added typed `SolvedOperatingPoint` and shared result assembly.
+- Kept cycle solving separate from air evaluation, inventory, diagrams, and JSON reporting.
+- Retained result schema 1.0 and existing numerical behavior within roundoff.
+
+### [next] Slice 24: v0.2 architecture and model audit
+
+- Re-audit coupled equations, regime behavior, configuration, and output semantics.
+- Profile property calls and identify safe caching opportunities without hidden state.
+- Decide what remains before a v0.2 preview tag versus predictive validation.
 
 ### [later] Validation and interface work
 

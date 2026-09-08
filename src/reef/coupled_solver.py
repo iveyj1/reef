@@ -15,8 +15,8 @@ from .cycle import (
 from .errors import SimulationError
 from .expansion_device import ExpansionDeviceOperatingPoint, IncompressibleOrificeExpansionDevice
 from .heat_exchangers import evaluate_evaporator_air
-from .properties import RefrigerantBackend
-from .solver import solve_residential_ac
+from .properties import RefrigerantBackend, RefrigerantState
+from .reporting import SolvedOperatingPoint, assemble_result
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,8 @@ class _EvaporatorSolvedPoint:
     evaporating_temperature_c: float
     evaporating_pressure_pa: float
     superheat_k: float
+    condensing_temperature_k: float
+    suction: RefrigerantState
     cycle: CycleAtCondensingPoint
     cooling_capacity_w: float
     evaporator_residual_w: float
@@ -176,11 +178,22 @@ def solve_residential_ac_coupled(
         subcooling_k=config.control.subcooling_k,
     )
     solved_config = replace(config, control=solved_control)
-    result = solve_residential_ac(
-        solved_config,
-        backend,
-        compressor_map=compressor_map,
-        map_power_to_refrigerant_fraction=map_power_to_refrigerant_fraction,
+    result = assemble_result(
+        SolvedOperatingPoint(
+            config=solved_config,
+            backend=backend,
+            compressor_model_name=compressor_model.name,
+            evaporating_temperature_k=point.evaporating_temperature_c + 273.15,
+            condensing_temperature_k=point.condensing_temperature_k,
+            suction=point.suction,
+            cycle=point.cycle,
+            cycle_model=(
+                "coupled_regulating_txv_v0_2"
+                if regime == "regulating"
+                else "coupled_limited_txv_v0_2"
+            ),
+            model_version="0.2-dev",
+        )
     )
     condenser_residual = result["diagnostics"]["condenser_energy_residual_w"]
     scales = {
@@ -193,8 +206,7 @@ def solve_residential_ac_coupled(
         point.evaporator_residual_w / scales["evaporator_energy_w"],
         condenser_residual / scales["condenser_energy_w"],
     )
-    cycle_model = "coupled_regulating_txv_v0_2" if regime == "regulating" else "coupled_limited_txv_v0_2"
-    result["status"].update({"cycle_model": cycle_model, "model_version": "0.2-dev", "txv_regime": regime})
+    result["status"]["txv_regime"] = regime
     result["performance"].update(
         {
             "expansion_device_mass_flow_kg_s": valve_point.mass_flow_kg_s,
@@ -248,6 +260,8 @@ def _solve_evaporator_balance(
             evaporating_temperature_c=evaporating_temperature_c,
             evaporating_pressure_pa=p_evap,
             superheat_k=superheat_k,
+            condensing_temperature_k=t_cond,
+            suction=suction,
             cycle=cycle,
             cooling_capacity_w=cooling_capacity,
             evaporator_residual_w=cooling_capacity - evaporator_air.ua_capacity_limit_w,
