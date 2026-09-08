@@ -22,7 +22,7 @@ The original architectural concern has largely been resolved: configuration, pro
 | Expansion-device pressure-flow law | Implemented, unvalidated | Transparent incompressible-inlet quadratic relation; flashing/choking omitted |
 | Bounded thermodynamic variables | Pass | Explicit evaporating/superheat, critical saturation, and map bounds |
 | Scaled residual reporting | Pass | Mass, evaporator, and condenser residuals and scales emitted |
-| Iteration/bound observability | Partial | Evaporator and superheat counts emitted; condenser iterations/final brackets are not yet reported |
+| Iteration/bound observability | Pass | Condenser iterations/brackets plus coupled evaporator, superheat, and active model bounds are emitted |
 | Initialization/continuation | Not implemented | Nested bisection uses bounds, not previous operating points |
 | Charge remains diagnostic | Pass | Charge does not enter coupled closure |
 | v0.1 compatibility | Pass | Fixed-suction API/JSON and nominal values preserved |
@@ -78,7 +78,7 @@ Remaining architecture issues:
 1. Coupled-specific reporting is appended to the common result dictionary rather than represented by a typed reporting extension.
 2. Public outputs are dictionaries with a version label but no formal JSON Schema.
 3. Compressor map asset path and shell-energy fraction are CLI arguments rather than fully represented in scenario assembly.
-4. Numerical solve results do not yet have typed bracket/iteration records for every nested root.
+4. Evaporator and superheat solve records are exposed as diagnostics but are not yet standalone typed result objects.
 5. `CoolPropBackend` performs multiple scalar `PropsSI` calls per state; an `AbstractState` implementation could be faster but would require careful state isolation.
 
 None requires a broad rewrite before further focused work.
@@ -121,11 +121,10 @@ Required before a stable engineering-oriented v0.2:
 
 1. Applicable R290 valve coefficient/flow evidence or a validated flashing-flow model.
 2. Matched system data over multiple boundary conditions.
-3. Explicit condenser nested-solver iteration/bracket reporting.
-4. A tested position on compressor-map coupled operation, especially fixed return-gas maps.
-5. Formal coupled acceptance tolerances and operating envelope.
-6. JSON Schema and compatibility policy if the interface is to be called stable.
+3. A supported strategy for fixed-return-gas compressor maps in coupled operation, or an explicit stable-interface exclusion.
+4. Formal coupled acceptance tolerances and operating envelope.
+5. JSON Schema and compatibility policy if the interface is to be called stable.
 
 ## Validation statement
 
-Conservation closure and ordered matrix behavior verify implementation consistency, not predictive accuracy. `model_version: 0.2-dev` must remain until the evidence gaps above are resolved.
+Conservation closure and ordered matrix behavior verify implementation consistency, not predictive accuracy. Exact-superheat maps can solve only while the valve regulates at their rating superheat; valve-limited operation fails closed. Fixed-return-gas maps generally cannot traverse an evaporating-temperature solve while maintaining one constant superheat target and therefore fail exact rating checks. `model_version: 0.2-dev` must remain until the evidence gaps above are resolved.

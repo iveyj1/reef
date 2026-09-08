@@ -30,7 +30,7 @@ def solve_residential_ac(
         evaporator_pressure,
         evaporating_temperature + config.control.superheat_k,
     )
-    condensing_temperature = solve_condensing_temperature(
+    condenser_solve = solve_condensing_temperature(
         config,
         backend,
         suction,
@@ -42,7 +42,7 @@ def solve_residential_ac(
         config,
         backend,
         suction,
-        condensing_temperature,
+        condenser_solve.temperature_k,
         compressor_model,
     )
     return assemble_result(
@@ -51,9 +51,10 @@ def solve_residential_ac(
             backend=backend,
             compressor_model_name=compressor_model.name,
             evaporating_temperature_k=evaporating_temperature,
-            condensing_temperature_k=condensing_temperature,
+            condensing_temperature_k=condenser_solve.temperature_k,
             suction=suction,
             cycle=cycle,
+            condenser_solve=condenser_solve,
         )
     )
 

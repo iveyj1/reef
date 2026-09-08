@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from .config import SimulationConfig
-from .cycle import CycleAtCondensingPoint
+from .cycle import CondenserSolveResult, CycleAtCondensingPoint
 from .errors import SimulationError
 from .heat_exchangers import evaluate_condenser_air, evaluate_evaporator_air
 from .inventory import estimate_inventory
@@ -20,6 +20,7 @@ class SolvedOperatingPoint:
     condensing_temperature_k: float
     suction: RefrigerantState
     cycle: CycleAtCondensingPoint
+    condenser_solve: CondenserSolveResult
     cycle_model: str = "fixed_suction_v0_1"
     model_version: str = "0.1"
 
@@ -131,6 +132,7 @@ def assemble_result(point: SolvedOperatingPoint) -> dict[str, Any]:
         },
         "diagnostics": {
             "condenser_energy_residual_w": cycle.condenser_energy_residual_w,
+            "condenser_solver": asdict(point.condenser_solve),
             "evaporator_energy_residual_w": evaporator_air.air_side_heat_removed_w - cooling_capacity,
             "cycle_energy_residual_w": heat_rejection - cooling_capacity - compressor_refrigerant_power,
             "compressor_energy_residual_w": compressor_refrigerant_power

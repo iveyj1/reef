@@ -206,11 +206,18 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Added exact per-solve property memoization with no rounded keys or cross-run state.
 - Reduced nominal coupled backend calls from 4553 to 2283 and representative runtime from 0.985 s to 0.665 s without numerical changes.
 
-### [next] Slice 25: nested numerical diagnostics and map boundary
+### [done] Slice 25: nested numerical diagnostics and map boundary
 
-- Return typed condenser solve diagnostics including iterations and final bracket.
-- Expose all numerical bounds used by coupled closure.
-- Add explicit coupled-map support/rejection tests for superheat and fixed-return-gas conventions.
+- Returned typed condenser solve results with iterations, bracket expansion, initial/final bounds, residual, and maximum allowed temperature.
+- Added condenser diagnostics to common fixed/coupled output and exposed coupled evaporating, superheat, and valve-opening bounds.
+- Verified exact-superheat maps in regulating coupled operation.
+- Failed closed for map-driven valve-limited superheat and fixed-return-gas map trials that leave exact rating conditions.
+
+### [next] Slice 26: preview acceptance and schema
+
+- Define quantitative v0.2-development-preview acceptance criteria.
+- Publish a formal JSON Schema for fixed and coupled scenarios.
+- Add schema fixture validation without weakening runtime dataclass checks.
 
 ### [later] Validation and interface work
 

@@ -8,6 +8,7 @@ from .compressor import CompressorModel, build_compressor_model
 from .compressor_map import CompressorMap
 from .config import ControlConfig, SimulationConfig
 from .cycle import (
+    CondenserSolveResult,
     CycleAtCondensingPoint,
     evaluate_cycle_at_condensing_temperature,
     solve_condensing_temperature,
@@ -56,6 +57,7 @@ class _EvaporatorSolvedPoint:
     evaporating_pressure_pa: float
     superheat_k: float
     condensing_temperature_k: float
+    condenser_solve: CondenserSolveResult
     suction: RefrigerantState
     cycle: CycleAtCondensingPoint
     cooling_capacity_w: float
@@ -188,6 +190,7 @@ def solve_residential_ac_coupled(
             condensing_temperature_k=point.condensing_temperature_k,
             suction=point.suction,
             cycle=point.cycle,
+            condenser_solve=point.condenser_solve,
             cycle_model=(
                 "coupled_regulating_txv_v0_2"
                 if regime == "regulating"
@@ -220,6 +223,14 @@ def solve_residential_ac_coupled(
     result["diagnostics"].update(
         {
             "coupled_solver_iterations": total_evaporator_iterations + superheat_iterations,
+            "coupled_solver_bounds": {
+                "evaporating_temperature_c": [low_evap_c, high_evap_c],
+                "superheat_k": [
+                    solver_config.minimum_superheat_k,
+                    solver_config.maximum_superheat_k,
+                ],
+                "expansion_device_opening_fraction": [minimum_opening, maximum_opening],
+            },
             "coupled_evaporator_iterations": total_evaporator_iterations,
             "coupled_superheat_iterations": superheat_iterations,
             "compressor_valve_mass_flow_residual_kg_s": mass_residual,
@@ -248,9 +259,10 @@ def _solve_evaporator_balance(
         t_evap = evaporating_temperature_c + 273.15
         p_evap = backend.saturation_pressure(t_evap)
         suction = backend.state_pt(p_evap, t_evap + superheat_k)
-        t_cond = solve_condensing_temperature(
+        condenser_solve = solve_condensing_temperature(
             config, backend, suction, t_evap, compressor_model, compressor_map
         )
+        t_cond = condenser_solve.temperature_k
         cycle = evaluate_cycle_at_condensing_temperature(config, backend, suction, t_cond, compressor_model)
         expansion_outlet = backend.state_ph(p_evap, cycle.condenser_outlet.enthalpy_j_per_kg)
         cooling_capacity = cycle.mass_flow_kg_s * (
@@ -262,6 +274,7 @@ def _solve_evaporator_balance(
             evaporating_pressure_pa=p_evap,
             superheat_k=superheat_k,
             condensing_temperature_k=t_cond,
+            condenser_solve=condenser_solve,
             suction=suction,
             cycle=cycle,
             cooling_capacity_w=cooling_capacity,

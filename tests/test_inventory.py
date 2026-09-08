@@ -14,11 +14,11 @@ class InventoryComponentTests(unittest.TestCase):
         evaporating_temperature = 278.15
         evaporator_pressure = backend.saturation_pressure(evaporating_temperature)
         suction = backend.state_pt(evaporator_pressure, evaporating_temperature + 5.0)
-        condensing_temperature = solve_condensing_temperature(
+        condenser_solve = solve_condensing_temperature(
             config, backend, suction, evaporating_temperature, compressor, None
         )
         cycle = evaluate_cycle_at_condensing_temperature(
-            config, backend, suction, condensing_temperature, compressor
+            config, backend, suction, condenser_solve.temperature_k, compressor
         )
         expansion_outlet = backend.state_ph(
             evaporator_pressure, cycle.condenser_outlet.enthalpy_j_per_kg

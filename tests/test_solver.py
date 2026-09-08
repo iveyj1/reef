@@ -57,6 +57,15 @@ class SolverTests(unittest.TestCase):
         self.assertAlmostEqual(diagnostics["cycle_energy_residual_w"], 0.0, delta=1e-9)
         self.assertAlmostEqual(diagnostics["compressor_energy_residual_w"], 0.0, delta=1e-9)
         self.assertAlmostEqual(diagnostics["expansion_isenthalpic_residual_j_per_kg"], 0.0, delta=1e-9)
+        self.assertGreater(diagnostics["condenser_solver"]["iterations"], 0)
+        self.assertLessEqual(
+            diagnostics["condenser_solver"]["final_lower_temperature_k"],
+            perf["condensing_temperature_c"] + 273.15,
+        )
+        self.assertGreaterEqual(
+            diagnostics["condenser_solver"]["final_upper_temperature_k"],
+            perf["condensing_temperature_c"] + 273.15,
+        )
 
     def test_reports_required_state_points(self):
         result = solve_residential_ac(self.make_config(), IdealR290Backend())

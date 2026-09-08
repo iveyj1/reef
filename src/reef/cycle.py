@@ -12,6 +12,19 @@ from .properties import RefrigerantBackend, RefrigerantState
 
 
 @dataclass(frozen=True)
+class CondenserSolveResult:
+    temperature_k: float
+    iterations: int
+    bracket_expansions: int
+    initial_lower_temperature_k: float
+    initial_upper_temperature_k: float
+    final_lower_temperature_k: float
+    final_upper_temperature_k: float
+    residual_w: float
+    maximum_allowed_temperature_k: float
+
+
+@dataclass(frozen=True)
 class CycleAtCondensingPoint:
     discharge: RefrigerantState
     condenser_outlet: RefrigerantState
@@ -67,7 +80,7 @@ def solve_condensing_temperature(
     evaporating_temperature_k: float,
     compressor_model: CompressorModel,
     compressor_map: CompressorMap | None,
-) -> float:
+) -> CondenserSolveResult:
     low = max(
         evaporating_temperature_k + 5.0,
         config.condenser.air.inlet_dry_bulb_c + 273.15 + 0.001,
@@ -79,6 +92,8 @@ def solve_condensing_temperature(
     if low >= maximum:
         raise SimulationError("minimum condensing temperature is at or above the refrigerant critical temperature")
     high = min(low + 70.0, maximum)
+    initial_low = low
+    initial_high = high
 
     def residual(condensing_temperature_k: float) -> float:
         return evaluate_cycle_at_condensing_temperature(
@@ -98,11 +113,25 @@ def solve_condensing_temperature(
             f"residual_high={high_residual:.3f}"
         )
 
-    for _ in range(80):
+    for iteration in range(1, 81):
         midpoint = 0.5 * (low + high)
         midpoint_residual = residual(midpoint)
+        if low_residual * midpoint_residual <= 0:
+            next_low, next_high = low, midpoint
+        else:
+            next_low, next_high = midpoint, high
         if abs(midpoint_residual) < 1e-3:
-            return midpoint
+            return CondenserSolveResult(
+                temperature_k=midpoint,
+                iterations=iteration,
+                bracket_expansions=expansion_count,
+                initial_lower_temperature_k=initial_low,
+                initial_upper_temperature_k=initial_high,
+                final_lower_temperature_k=next_low,
+                final_upper_temperature_k=next_high,
+                residual_w=midpoint_residual,
+                maximum_allowed_temperature_k=maximum,
+            )
         if low_residual * midpoint_residual <= 0:
             high = midpoint
             high_residual = midpoint_residual
@@ -112,4 +141,14 @@ def solve_condensing_temperature(
     result = 0.5 * (low + high)
     if not isfinite(result):
         raise SimulationError("condenser solve produced non-finite result")
-    return result
+    return CondenserSolveResult(
+        temperature_k=result,
+        iterations=80,
+        bracket_expansions=expansion_count,
+        initial_lower_temperature_k=initial_low,
+        initial_upper_temperature_k=initial_high,
+        final_lower_temperature_k=low,
+        final_upper_temperature_k=high,
+        residual_w=residual(result),
+        maximum_allowed_temperature_k=maximum,
+    )
