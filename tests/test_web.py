@@ -36,6 +36,8 @@ class WebScenarioExplorerTests(unittest.TestCase):
             response["modified"]["applied_faults"][0]["changed_parameter"],
             "condenser.air.airflow_m3_per_s",
         )
+        assessments = response["baseline"]["points"][0]["result"]["engineering_limit_assessments"]
+        self.assertTrue(any(item["code"] == "pressure_ratio_limit" for item in assessments))
 
     def test_two_axis_request_and_baseline_override(self):
         response = execute_sweep_request(
@@ -86,6 +88,8 @@ class WebScenarioExplorerTests(unittest.TestCase):
             self.assertIn("Run sweep", page)
             self.assertIn("Baseline inputs", page)
             self.assertIn("Enable axis 2", page)
+            self.assertIn("Selected point engineering view", page)
+            self.assertIn("P–h cycle path", page)
             self.assertIn("Charge changes affect inventory only", page)
 
             with urlopen(base + "/api/options", timeout=5) as response:

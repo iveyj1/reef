@@ -10,6 +10,7 @@ from importlib.resources import files
 from typing import Any
 
 from .compressor_map import CompressorMap, load_compressor_map_json
+from .engineering_limits import assess_engineering_limits
 from .explorer import (
     FaultDefinition,
     SweepAxis,
@@ -96,9 +97,19 @@ def execute_sweep_request(application: WebApplication, payload: dict[str, Any]) 
         "steady_state_independent_points": True,
         "validation_claim_allowed": False,
         "applied_overrides": applied_overrides,
-        "baseline": baseline.to_dict(),
-        "modified": modified.to_dict() if modified is not None else None,
+        "baseline": _annotated_sweep(baseline.to_dict(), application.backend),
+        "modified": _annotated_sweep(modified.to_dict(), application.backend) if modified is not None else None,
     }
+
+
+def _annotated_sweep(sweep: dict[str, Any], backend: RefrigerantBackend) -> dict[str, Any]:
+    for point in sweep["points"]:
+        result = point.get("result")
+        if point.get("success") and isinstance(result, dict):
+            result["engineering_limit_assessments"] = [
+                assessment.to_dict() for assessment in assess_engineering_limits(result, backend)
+            ]
+    return sweep
 
 
 def _parse_axis(payload: Any) -> SweepAxis:

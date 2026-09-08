@@ -241,13 +241,14 @@ Goal: provide an honest simulation and what-if interface for ambient and paramet
 - Adds two-axis request support and baseline/fault capacity heatmaps over the existing Cartesian API.
 - Adds human-readable parameter labels and fault-specific value guidance.
 
-### [next] Slice 29: engineering-limit views and cycle diagrams
+### [done] Slice 29: engineering-limit views and cycle diagrams
 
-- Add explicit equipment-limit warnings for pressure ratio, discharge temperature, critical proximity, minimum superheat, valve saturation, condenser rejection failure, and possible coil freezing.
-- Render selected-point P–h and T–s cycle diagrams from reported state coordinates.
-- Add pressure, air-side condition, and residual summary cards.
+- Added typed engineering-limit assessments without inventing absent manufacturer limits.
+- Added explicit valve saturation, nonpositive superheat, backend saturation-limit, possible freezing, and condenser-closure views.
+- Marked pressure-ratio and discharge-temperature limits not assessed while reporting observed values.
+- Renders selected-point P–h and T–s paths and pressure, air-side, and residual summary cards.
 
-### [later] Preview acceptance and schema
+### [next] Preview acceptance and schema
 
 - Define quantitative v0.2-development-preview acceptance criteria.
 - Publish a formal JSON Schema for fixed and coupled scenarios.

@@ -52,4 +52,4 @@ Launch the local web explorer:
 reef-web examples/coupled_v0_2.json
 ```
 
-The server binds to loopback only and opens `http://127.0.0.1:8765/` by default. The UI supports approved baseline edits, one-axis plots, two-axis capacity heatmaps, explicit fault overlays, failed-point inspection, and downloads.
+The server binds to loopback only and opens `http://127.0.0.1:8765/` by default. The UI supports approved baseline edits, one-axis plots, two-axis capacity heatmaps, explicit fault overlays, failed-point inspection, selected-point P–h/T–s paths, engineering-limit views, and downloads.

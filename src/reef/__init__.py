@@ -19,6 +19,7 @@ from .config import (
     SimulationConfig,
 )
 from .coupled_solver import CoupledSolverConfig, solve_residential_ac_coupled
+from .engineering_limits import EngineeringLimitAssessment, assess_engineering_limits
 from .errors import SimulationError
 from .explorer import (
     AppliedFault,
@@ -67,6 +68,7 @@ __all__ = [
     "ControlConfig",
     "CoupledSolverConfig",
     "CoolPropBackend",
+    "EngineeringLimitAssessment",
     "EvaporatorConfig",
     "FaultApplication",
     "FaultDefinition",
@@ -93,6 +95,7 @@ __all__ = [
     "solve_residential_ac_coupled",
     "solve_scenario",
     "apply_faults",
+    "assess_engineering_limits",
     "available_sweep_parameters",
     "get_scenario_parameter",
     "parameter_effect_scope",

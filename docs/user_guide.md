@@ -274,6 +274,8 @@ reef-web examples/coupled_v0_2.json --no-browser
 
 The server accepts loopback binding only and has no remote deployment or authentication support. Calculations remain in the same tested `run_sweep` API; the browser performs no thermodynamic calculations.
 
+Selecting a successful point renders P–h and T–s cycle paths, pressures, air outlet conditions, residuals, and engineering-limit assessments. TXV saturation, nonpositive superheat, backend saturation-limit contact, and possible surface freezing use explicit model or physical boundaries. Pressure ratio and discharge temperature are observations marked `not assessed` because no manufacturer limits are configured. Conservation closure is not labeled as equipment validation.
+
 The UI's charge control is inventory-only. It must not be interpreted as an overcharge/undercharge performance simulation. Every displayed point is an independent steady state.
 
 ## Appropriate and inappropriate uses
