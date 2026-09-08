@@ -4,6 +4,11 @@ from reef.air import cool_air_adp_bypass, state_from_dry_bulb_dewpoint
 
 
 class WetCoilTests(unittest.TestCase):
+    def test_omitted_humidity_constructs_dry_air_for_sensible_only_use(self):
+        state = state_from_dry_bulb_dewpoint(35.0, None)
+        self.assertIsNone(state.dewpoint_c)
+        self.assertEqual(state.humidity_ratio, 0.0)
+
     def test_wet_process_conserves_energy_and_removes_moisture(self):
         inlet = state_from_dry_bulb_dewpoint(26.7, 15.6)
         mass_flow = 0.22

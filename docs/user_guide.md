@@ -200,7 +200,9 @@ Start from `examples/nominal_v0_1.json`. Principal inputs are:
 | auxiliary power | three optional power values | required as a complete set for whole-unit EER |
 | inventory uncertainty | relative uncertainty and omitted volume | required as a complete pair for compatibility bounds |
 
-Provide airflow as actual moist-air volume flow in m³/s. Provide explicit dewpoints for both air streams. The current parser does not accept mass airflow, relative humidity, atmospheric pressure, or altitude. If dewpoint is omitted, the present air-state helper treats it as equal to dry bulb (saturated air); this is usually not an appropriate engineering assumption.
+Provide airflow as actual moist-air volume flow in m³/s. Evaporator dewpoint is required because latent cooling depends on humidity. Condenser dewpoint is optional; when omitted, humidity ratio is set to zero for its sensible-only calculation and output dewpoint is `null`. The parser does not accept mass airflow, relative humidity, atmospheric pressure, or altitude.
+
+Unknown JSON fields are rejected, including misspelled top-level and heat-exchanger fields. Numeric inputs must be finite. Dewpoint above dry-bulb temperature and temperatures at or below absolute zero are rejected rather than silently corrected.
 
 If both evaporator pressure and temperature are present, pressure takes precedence. Avoid specifying both unless they are intentionally redundant.
 

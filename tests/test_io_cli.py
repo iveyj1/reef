@@ -79,6 +79,17 @@ class IoCliTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "use load_scenario_json"):
             load_config_json("examples/coupled_v0_2.json")
 
+    def test_rejects_unknown_scenario_and_component_fields(self):
+        unknown_top = dict(SCENARIO)
+        unknown_top["refrigernat"] = "R290"
+        with self.assertRaisesRegex(ValueError, "unknown scenario field.*refrigernat"):
+            scenario_from_mapping(unknown_top)
+
+        unknown_component = json.loads(json.dumps(SCENARIO))
+        unknown_component["evaporator"]["uua_w_per_k"] = 900.0
+        with self.assertRaisesRegex(ValueError, "unknown evaporator field.*uua_w_per_k"):
+            scenario_from_mapping(unknown_component)
+
     def test_rejects_coupled_blocks_in_fixed_suction_scenario(self):
         invalid = dict(SCENARIO)
         invalid["expansion_device"] = {

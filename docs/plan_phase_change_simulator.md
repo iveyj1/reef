@@ -168,11 +168,18 @@ Goal: couple evaporating pressure and refrigerant flow to the evaporator, compre
 - Added output model/schema version fields and coupled CLI integration tests.
 - Added a coupled JSON example and user-guide commands.
 
-### [next] Slice 20: coupled API/configuration audit
+### [done] Slice 20: fail-closed input validation
 
-- Add strict unknown-field detection to prevent silent scenario typos.
-- Review environmental range/finite validation for both cycle models.
-- Separate shared heat-exchanger component calculations from private v0.1 solver functions.
+- Added strict unknown-field detection for scenario and heat-exchanger wrapper fields.
+- Added finite and physical-range checks across control, compressor, air, volume, power, and uncertainty inputs.
+- Rejected impossible dewpoint ordering instead of silently clamping it.
+- Required evaporator humidity and defined omitted condenser humidity as an explicit dry-air sensible-only convention.
+
+### [next] Slice 21: heat-exchanger component boundaries
+
+- Separate shared condenser and evaporator calculations from private v0.1 solver functions.
+- Introduce typed component operating-point results without changing JSON outputs.
+- Remove coupled solver imports of private solver implementation functions.
 
 ### [later] Validation and interface work
 

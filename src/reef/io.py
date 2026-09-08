@@ -76,18 +76,44 @@ def scenario_from_mapping(data: dict[str, Any]) -> ScenarioDefinition:
 
 
 def config_from_mapping(data: dict[str, Any]) -> SimulationConfig:
+    _reject_unknown_keys(
+        data,
+        {
+            "cycle_model",
+            "name",
+            "description",
+            "system_type",
+            "mode",
+            "refrigerant",
+            "charge_kg",
+            "control",
+            "compressor",
+            "evaporator",
+            "condenser",
+            "receiver",
+            "auxiliary_power",
+            "inventory_uncertainty",
+            "expansion_device",
+            "coupled_solver",
+        },
+        "scenario",
+    )
     try:
+        evaporator_data = _required_dict(data, "evaporator")
+        condenser_data = _required_dict(data, "condenser")
+        _reject_unknown_keys(evaporator_data, {"ua_w_per_k", "air", "internal_volume_m3"}, "evaporator")
+        _reject_unknown_keys(condenser_data, {"ua_w_per_k", "air", "internal_volume_m3"}, "condenser")
         compressor = CompressorConfig(**_required_dict(data, "compressor"))
         control = ControlConfig(**data.get("control", {}))
         evaporator = EvaporatorConfig(
-            ua_w_per_k=_required_dict(data, "evaporator")["ua_w_per_k"],
-            air=AirSideConfig(**_required_dict(_required_dict(data, "evaporator"), "air")),
-            internal_volume_m3=_required_dict(data, "evaporator").get("internal_volume_m3", 0.0008),
+            ua_w_per_k=evaporator_data["ua_w_per_k"],
+            air=AirSideConfig(**_required_dict(evaporator_data, "air")),
+            internal_volume_m3=evaporator_data.get("internal_volume_m3", 0.0008),
         )
         condenser = CondenserConfig(
-            ua_w_per_k=_required_dict(data, "condenser")["ua_w_per_k"],
-            air=AirSideConfig(**_required_dict(_required_dict(data, "condenser"), "air")),
-            internal_volume_m3=_required_dict(data, "condenser").get("internal_volume_m3", 0.0010),
+            ua_w_per_k=condenser_data["ua_w_per_k"],
+            air=AirSideConfig(**_required_dict(condenser_data, "air")),
+            internal_volume_m3=condenser_data.get("internal_volume_m3", 0.0010),
         )
         receiver = ReceiverConfig(**data.get("receiver", {}))
         auxiliary_power = AuxiliaryPowerConfig(**data.get("auxiliary_power", {}))
@@ -122,3 +148,9 @@ def _required_dict(data: dict[str, Any], key: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"{key} must be an object")
     return value
+
+
+def _reject_unknown_keys(data: dict[str, Any], allowed: set[str], label: str) -> None:
+    unknown = sorted(set(data) - allowed)
+    if unknown:
+        raise ValueError(f"unknown {label} field(s): {', '.join(unknown)}")

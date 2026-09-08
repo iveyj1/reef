@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 
 
 @dataclass(frozen=True)
@@ -104,19 +105,30 @@ class SimulationConfig:
             raise ValueError("v0.1 supports only mode='steady_state'")
         if self.refrigerant != "R290":
             raise ValueError("v0.1 supports only refrigerant='R290'")
-        if self.charge_kg < 0:
-            raise ValueError("charge_kg must be non-negative")
+        if not isfinite(self.charge_kg) or self.charge_kg < 0:
+            raise ValueError("charge_kg must be finite and non-negative")
         if self.control.evaporator_pressure_pa is None and self.control.evaporator_saturation_temperature_c is None:
             raise ValueError("evaporator pressure or saturation temperature is required")
-        if self.control.superheat_k < 0 or self.control.subcooling_k < 0:
-            raise ValueError("superheat_k and subcooling_k must be non-negative")
+        if self.control.evaporator_pressure_pa is not None and (
+            not isfinite(self.control.evaporator_pressure_pa) or self.control.evaporator_pressure_pa <= 0
+        ):
+            raise ValueError("evaporator_pressure_pa must be finite and positive")
+        if self.control.evaporator_saturation_temperature_c is not None and (
+            not isfinite(self.control.evaporator_saturation_temperature_c)
+            or self.control.evaporator_saturation_temperature_c <= -273.15
+        ):
+            raise ValueError("evaporator saturation temperature must be finite and above absolute zero")
+        if not all(isfinite(value) and value >= 0 for value in (self.control.superheat_k, self.control.subcooling_k)):
+            raise ValueError("superheat_k and subcooling_k must be finite and non-negative")
         c = self.compressor
         if c.model not in {"efficiency", "map"}:
             raise ValueError("compressor model must be 'efficiency' or 'map'")
-        if c.speed_rev_per_s <= 0:
-            raise ValueError("compressor speed must be positive")
-        if c.swept_volume_m3_per_rev is not None and c.swept_volume_m3_per_rev <= 0:
-            raise ValueError("compressor swept volume must be positive when provided")
+        if not isfinite(c.speed_rev_per_s) or c.speed_rev_per_s <= 0:
+            raise ValueError("compressor speed must be finite and positive")
+        if c.swept_volume_m3_per_rev is not None and (
+            not isfinite(c.swept_volume_m3_per_rev) or c.swept_volume_m3_per_rev <= 0
+        ):
+            raise ValueError("compressor swept volume must be finite and positive when provided")
         if c.model == "efficiency":
             if c.swept_volume_m3_per_rev is None:
                 raise ValueError("efficiency compressor model requires swept volume")
@@ -125,28 +137,43 @@ class SimulationConfig:
                 ("volumetric_efficiency", c.volumetric_efficiency),
                 ("motor_efficiency", c.motor_efficiency),
             ):
-                if value is None or not 0 < value <= 1:
-                    raise ValueError(f"efficiency compressor model requires {name} in (0, 1]")
+                if value is None or not isfinite(value) or not 0 < value <= 1:
+                    raise ValueError(f"efficiency compressor model requires finite {name} in (0, 1]")
         elif any(value is not None for value in (c.isentropic_efficiency, c.volumetric_efficiency, c.motor_efficiency)):
             raise ValueError("map compressor model must not specify efficiency parameters")
         for label, hx in (("evaporator", self.evaporator), ("condenser", self.condenser)):
-            if hx.ua_w_per_k <= 0:
-                raise ValueError(f"{label} UA must be positive")
-            if hx.air.airflow_m3_per_s <= 0:
-                raise ValueError(f"{label} airflow must be positive")
-            if hx.internal_volume_m3 < 0:
-                raise ValueError(f"{label} internal volume must be non-negative")
-        if self.receiver.volume_m3 < 0:
-            raise ValueError("receiver volume must be non-negative")
+            if not isfinite(hx.ua_w_per_k) or hx.ua_w_per_k <= 0:
+                raise ValueError(f"{label} UA must be finite and positive")
+            if not isfinite(hx.air.airflow_m3_per_s) or hx.air.airflow_m3_per_s <= 0:
+                raise ValueError(f"{label} airflow must be finite and positive")
+            if not isfinite(hx.air.inlet_dry_bulb_c) or hx.air.inlet_dry_bulb_c <= -273.15:
+                raise ValueError(f"{label} inlet dry bulb must be finite and above absolute zero")
+            dewpoint = hx.air.inlet_dewpoint_c
+            if dewpoint is not None and (
+                not isfinite(dewpoint) or dewpoint <= -273.15 or dewpoint > hx.air.inlet_dry_bulb_c
+            ):
+                raise ValueError(f"{label} inlet dewpoint must be finite, above absolute zero, and no greater than dry bulb")
+            if not isfinite(hx.internal_volume_m3) or hx.internal_volume_m3 < 0:
+                raise ValueError(f"{label} internal volume must be finite and non-negative")
+        if self.evaporator.air.inlet_dewpoint_c is None:
+            raise ValueError("evaporator inlet dewpoint is required")
+        if not isfinite(self.receiver.volume_m3) or self.receiver.volume_m3 < 0:
+            raise ValueError("receiver volume must be finite and non-negative")
         uncertainty = self.inventory_uncertainty
-        if uncertainty.modeled_relative_uncertainty is not None and not 0 <= uncertainty.modeled_relative_uncertainty <= 1:
-            raise ValueError("modeled_relative_uncertainty must be in [0, 1]")
-        if uncertainty.unmodeled_refrigerant_volume_m3 is not None and uncertainty.unmodeled_refrigerant_volume_m3 < 0:
-            raise ValueError("unmodeled_refrigerant_volume_m3 must be non-negative")
+        if uncertainty.modeled_relative_uncertainty is not None and (
+            not isfinite(uncertainty.modeled_relative_uncertainty)
+            or not 0 <= uncertainty.modeled_relative_uncertainty <= 1
+        ):
+            raise ValueError("modeled_relative_uncertainty must be finite and in [0, 1]")
+        if uncertainty.unmodeled_refrigerant_volume_m3 is not None and (
+            not isfinite(uncertainty.unmodeled_refrigerant_volume_m3)
+            or uncertainty.unmodeled_refrigerant_volume_m3 < 0
+        ):
+            raise ValueError("unmodeled_refrigerant_volume_m3 must be finite and non-negative")
         for name, value in (
             ("indoor_fan_power_w", self.auxiliary_power.indoor_fan_power_w),
             ("outdoor_fan_power_w", self.auxiliary_power.outdoor_fan_power_w),
             ("controls_power_w", self.auxiliary_power.controls_power_w),
         ):
-            if value is not None and value < 0:
-                raise ValueError(f"{name} must be non-negative when provided")
+            if value is not None and (not isfinite(value) or value < 0):
+                raise ValueError(f"{name} must be finite and non-negative when provided")

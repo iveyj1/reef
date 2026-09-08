@@ -14,7 +14,7 @@ ATM_PRESSURE_PA = 101_325.0
 @dataclass(frozen=True)
 class MoistAirState:
     dry_bulb_c: float
-    dewpoint_c: float
+    dewpoint_c: float | None
     humidity_ratio: float
     enthalpy_j_per_kg_da: float
     density_kg_per_m3: float
@@ -45,8 +45,8 @@ def moist_air_density_kg_per_m3(dry_bulb_c: float, humidity_ratio: float, pressu
 
 
 def state_from_dry_bulb_dewpoint(dry_bulb_c: float, dewpoint_c: float | None) -> MoistAirState:
-    dewpoint = dry_bulb_c if dewpoint_c is None else min(dewpoint_c, dry_bulb_c)
-    w = humidity_ratio_from_dewpoint(dewpoint)
+    dewpoint = dewpoint_c
+    w = 0.0 if dewpoint is None else humidity_ratio_from_dewpoint(dewpoint)
     return MoistAirState(
         dry_bulb_c=dry_bulb_c,
         dewpoint_c=dewpoint,
@@ -66,6 +66,8 @@ def cool_air(inlet: MoistAirState, heat_removed_w: float, dry_air_mass_flow_kg_s
     target_h = inlet.enthalpy_j_per_kg_da - heat_removed_w / dry_air_mass_flow_kg_s
     denominator = CP_DRY_AIR + inlet.humidity_ratio * CP_WATER_VAPOR
     dry_bulb_c = (target_h - inlet.humidity_ratio * H_FG_WATER_0C) / denominator
+    if inlet.dewpoint_c is None:
+        raise ValueError("cooling-air model requires an explicit inlet dewpoint")
     dewpoint_c = dewpoint_from_humidity_ratio(inlet.humidity_ratio)
     if dry_bulb_c >= dewpoint_c:
         humidity_ratio = inlet.humidity_ratio
@@ -100,6 +102,8 @@ def cool_air_adp_bypass(
     cp_moist = CP_DRY_AIR + inlet.humidity_ratio * CP_WATER_VAPOR
     bypass_factor = exp(-ua_w_per_k / (dry_air_mass_flow_kg_s * cp_moist))
     effectiveness = 1.0 - bypass_factor
+    if inlet.dewpoint_c is None:
+        raise ValueError("ADP/bypass cooling model requires an explicit inlet dewpoint")
     target_h = inlet.enthalpy_j_per_kg_da - heat_removed_w / dry_air_mass_flow_kg_s
     adp_h = inlet.enthalpy_j_per_kg_da - (inlet.enthalpy_j_per_kg_da - target_h) / effectiveness
     dewpoint_h = moist_air_enthalpy_j_per_kg_da(inlet.dewpoint_c, inlet.humidity_ratio)

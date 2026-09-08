@@ -178,6 +178,38 @@ class SolverTests(unittest.TestCase):
         )
         self.assertLess(performance["whole_unit_eer_w_per_w"], performance["compressor_cop_cooling"])
 
+    def test_rejects_nonfinite_and_impossible_environmental_inputs(self):
+        config = self.make_config()
+        nonfinite_airflow = replace(
+            config,
+            evaporator=replace(
+                config.evaporator,
+                air=replace(config.evaporator.air, airflow_m3_per_s=float("nan")),
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "airflow must be finite"):
+            solve_residential_ac(nonfinite_airflow, IdealR290Backend())
+
+        impossible_dewpoint = replace(
+            config,
+            evaporator=replace(
+                config.evaporator,
+                air=replace(config.evaporator.air, inlet_dewpoint_c=30.0),
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "dewpoint.*no greater than dry bulb"):
+            solve_residential_ac(impossible_dewpoint, IdealR290Backend())
+
+        missing_dewpoint = replace(
+            config,
+            evaporator=replace(
+                config.evaporator,
+                air=replace(config.evaporator.air, inlet_dewpoint_c=None),
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "evaporator inlet dewpoint is required"):
+            solve_residential_ac(missing_dewpoint, IdealR290Backend())
+
     def test_rejects_invalid_efficiency(self):
         config = self.make_config()
         bad = SimulationConfig(
