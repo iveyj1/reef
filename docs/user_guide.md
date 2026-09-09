@@ -263,7 +263,13 @@ After installation, launch:
 reef-web examples/coupled_v0_2.json
 ```
 
-The browser interface shows the loaded baseline parameters with units, effect scope, and provenance. Approved values may be edited before running one- or two-axis ambient/parameter sweeps. It also provides an optional parameterized fault, baseline-versus-fault plots, two-axis capacity heatmaps, a point table, complete selected-point details, and JSON/CSV downloads. Failed points remain visible. One-axis plots include capacity, compressor input, COP, and evaporating/condensing temperatures.
+The browser opens on an interactive system diagram. It shows the compressor, condenser, expansion device/TXV, and evaporator in refrigerant-flow order. Compressor suction, compressor discharge, condenser outlet, and expansion outlet show absolute pressure, temperature, phase, and quality where applicable. Component cards also show capacity or heat rejection, compressor power, mass flow, valve status, and evaporator/condenser air conditions.
+
+Approved sliders appear beside the relevant component for indoor/outdoor dry bulb, airflow, UA, compressor speed, and target superheat. Indoor dewpoint and subcooling are under advanced controls. In a coupled scenario, fixed TXV opening is an advanced parameterized stuck-valve fault. Slider input triggers a solve automatically after a short debounce; releasing a slider triggers it immediately. Reset restores the loaded scenario. A failed solve clears calculated conditions and shows the exception.
+
+Slider bounds are local UI exploration spans, not validated equipment envelopes. Each slider shows the model constraint, while map, property, configuration, and solver checks continue to fail closed. The diagram is thermodynamic and must not be used as an installation, piping, electrical, or R290 safety drawing.
+
+The sweep view shows loaded baseline parameters with units, effect scope, and provenance. Approved values may be edited before running one- or two-axis ambient/parameter sweeps. It also provides an optional parameterized fault, baseline-versus-fault plots, two-axis capacity heatmaps, a point table, complete selected-point details, and JSON/CSV downloads. Failed points remain visible. One-axis plots include capacity, compressor input, COP, and evaporating/condensing temperatures.
 
 Useful alternatives:
 

@@ -248,6 +248,14 @@ Goal: provide an honest simulation and what-if interface for ambient and paramet
 - Marked pressure-ratio and discharge-temperature limits not assessed while reporting observed values.
 - Renders selected-point P–h and T–s paths and pressure, air-side, and residual summary cards.
 
+### [done] Slice 30: interactive system diagram
+
+- Added a thermodynamic system schematic with compressor, condenser, expansion device/TXV, and evaporator.
+- Shows pressure, temperature, phase/quality, component performance, and air conditions at key locations.
+- Added component-local sliders for approved ambient, airflow, UA, speed, superheat, dewpoint, and subcooling parameters.
+- Added explicit advanced stuck-TXV opening control.
+- Added debounced automatic single-point solving, stale-response rejection, reset, and fail-closed display clearing.
+
 ### [next] Preview acceptance and schema
 
 - Define quantitative v0.2-development-preview acceptance criteria.

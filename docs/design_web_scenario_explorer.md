@@ -11,11 +11,14 @@ Provide a dependency-free local web interface for one-dimensional steady-state a
 - `GET /` serves one packaged static HTML application.
 - `GET /api/options` serves approved parameter/fault names and model metadata.
 - `POST /api/sweep` accepts one or two axes, approved baseline overrides, and zero or one fault, then returns baseline and modified `SweepResult` documents.
+- `POST /api/operating-point` accepts approved overrides and an optional fault for the automatically solved system diagram.
 
 The scenario is loaded only at process startup. Requests cannot select arbitrary filesystem paths. Request bodies have a size limit. Unknown routes, malformed JSON, unknown parameters, and unsupported faults return structured HTTP errors.
 
 ## Browser behavior
 
+- Inspect an interactive compressor/condenser/expansion-device/evaporator schematic with key refrigerant and air conditions.
+- Change component-local approved sliders and automatically solve the resulting operating point.
 - Inspect loaded baseline parameters with labels, units, effect scope, and provenance.
 - Edit approved baseline parameters before calculation.
 - Select one or two approved sweep parameters, ranges, and point counts.

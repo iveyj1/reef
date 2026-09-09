@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 import webbrowser
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from typing import Any
@@ -14,6 +14,7 @@ from .engineering_limits import assess_engineering_limits
 from .explorer import (
     FaultDefinition,
     SweepAxis,
+    apply_faults,
     get_scenario_parameter,
     run_sweep,
     set_scenario_parameter,
@@ -21,6 +22,7 @@ from .explorer import (
 )
 from .io import ScenarioDefinition, load_scenario_json
 from .properties import CoolPropBackend, IdealR290Backend, RefrigerantBackend
+from .simulation import solve_scenario
 
 MAX_REQUEST_BYTES = 65_536
 MAX_SWEEP_POINTS = 101
@@ -60,28 +62,8 @@ def execute_sweep_request(application: WebApplication, payload: dict[str, Any]) 
     if point_count > MAX_SWEEP_POINTS:
         raise ValueError(f"combined sweep must contain at most {MAX_SWEEP_POINTS} points")
 
-    scenario = application.scenario
-    overrides_payload = payload.get("overrides", {})
-    if not isinstance(overrides_payload, dict):
-        raise ValueError("overrides must be an object")
-    applied_overrides: dict[str, float] = {}
-    for parameter, value in overrides_payload.items():
-        if not isinstance(parameter, str) or isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError("override keys and values must be parameter names and numbers")
-        numeric_value = float(value)
-        scenario = set_scenario_parameter(scenario, parameter, numeric_value)
-        applied_overrides[parameter] = numeric_value
-
-    fault_payload = payload.get("fault")
-    faults: tuple[FaultDefinition, ...] = ()
-    if fault_payload is not None:
-        if not isinstance(fault_payload, dict):
-            raise ValueError("fault must be an object or null")
-        kind = fault_payload.get("kind")
-        value = fault_payload.get("value")
-        if not isinstance(kind, str) or isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError("fault requires string kind and numeric value")
-        faults = (FaultDefinition(kind, float(value)),)
+    scenario, applied_overrides = _apply_overrides(application.scenario, payload.get("overrides", {}))
+    faults = _parse_faults(payload.get("fault"))
 
     common = {
         "compressor_map": application.compressor_map,
@@ -100,6 +82,60 @@ def execute_sweep_request(application: WebApplication, payload: dict[str, Any]) 
         "baseline": _annotated_sweep(baseline.to_dict(), application.backend),
         "modified": _annotated_sweep(modified.to_dict(), application.backend) if modified is not None else None,
     }
+
+
+def execute_operating_point_request(application: WebApplication, payload: dict[str, Any]) -> dict[str, Any]:
+    scenario, applied_overrides = _apply_overrides(application.scenario, payload.get("overrides", {}))
+    faults = _parse_faults(payload.get("fault"))
+    applied_faults: list[dict[str, Any]] = []
+    if faults:
+        application_result = apply_faults(scenario, faults)
+        scenario = application_result.scenario
+        applied_faults = [asdict(fault) for fault in application_result.applied_faults]
+    result = solve_scenario(
+        scenario,
+        application.backend,
+        compressor_map=application.compressor_map,
+        map_power_to_refrigerant_fraction=application.map_power_to_refrigerant_fraction,
+    )
+    result["engineering_limit_assessments"] = [
+        assessment.to_dict() for assessment in assess_engineering_limits(result, application.backend)
+    ]
+    return {
+        "steady_state_operating_point": True,
+        "validation_claim_allowed": False,
+        "applied_overrides": applied_overrides,
+        "applied_faults": applied_faults,
+        "result": result,
+    }
+
+
+def _apply_overrides(
+    scenario: ScenarioDefinition,
+    overrides_payload: Any,
+) -> tuple[ScenarioDefinition, dict[str, float]]:
+    if not isinstance(overrides_payload, dict):
+        raise ValueError("overrides must be an object")
+    applied: dict[str, float] = {}
+    for parameter, value in overrides_payload.items():
+        if not isinstance(parameter, str) or isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("override keys and values must be parameter names and numbers")
+        numeric_value = float(value)
+        scenario = set_scenario_parameter(scenario, parameter, numeric_value)
+        applied[parameter] = numeric_value
+    return scenario, applied
+
+
+def _parse_faults(fault_payload: Any) -> tuple[FaultDefinition, ...]:
+    if fault_payload is None:
+        return ()
+    if not isinstance(fault_payload, dict):
+        raise ValueError("fault must be an object or null")
+    kind = fault_payload.get("kind")
+    value = fault_payload.get("value")
+    if not isinstance(kind, str) or isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("fault requires string kind and numeric value")
+    return (FaultDefinition(kind, float(value)),)
 
 
 def _annotated_sweep(sweep: dict[str, Any], backend: RefrigerantBackend) -> dict[str, Any]:
@@ -126,6 +162,24 @@ def _parse_axis(payload: Any) -> SweepAxis:
     return SweepAxis(parameter, tuple(float(value) for value in values))
 
 
+def _exploration_span(parameter: str, baseline: float | None) -> dict[str, float] | None:
+    if baseline is None:
+        return None
+    if parameter.endswith("inlet_dry_bulb_c"):
+        return {"minimum": baseline - (15.0 if parameter.startswith("condenser") else 10.0), "maximum": baseline + (15.0 if parameter.startswith("condenser") else 10.0), "step": 0.5}
+    if parameter.endswith("airflow_m3_per_s") or parameter.endswith("ua_w_per_k"):
+        return {"minimum": baseline * 0.25, "maximum": baseline * 1.5, "step": baseline * 0.01}
+    if parameter == "compressor.speed_rev_per_s":
+        return {"minimum": baseline * 0.5, "maximum": baseline * 1.25, "step": baseline * 0.01}
+    if parameter == "control.superheat_k":
+        return {"minimum": 0.0, "maximum": 20.0, "step": 0.5}
+    if parameter == "control.subcooling_k":
+        return {"minimum": 0.0, "maximum": 15.0, "step": 0.5}
+    if parameter.endswith("inlet_dewpoint_c"):
+        return {"minimum": baseline - 10.0, "maximum": baseline + 5.0, "step": 0.5}
+    return None
+
+
 def application_options(application: WebApplication) -> dict[str, Any]:
     definitions = sweep_parameter_definitions()
     return {
@@ -141,6 +195,10 @@ def application_options(application: WebApplication) -> dict[str, Any]:
                 "baseline_value": get_scenario_parameter(application.scenario, definition.path),
                 "provenance": "loaded scenario input",
                 "validation_status": "unvalidated model input",
+                "exploration_span": _exploration_span(
+                    definition.path,
+                    get_scenario_parameter(application.scenario, definition.path),
+                ),
             }
             for definition in definitions
         ],
@@ -173,7 +231,7 @@ def _handler_class(application: WebApplication):
                 self._send_json(404, {"error": "not found"})
 
         def do_POST(self) -> None:  # noqa: N802
-            if self.path != "/api/sweep":
+            if self.path not in {"/api/sweep", "/api/operating-point"}:
                 self._send_json(404, {"error": "not found"})
                 return
             try:
@@ -183,7 +241,11 @@ def _handler_class(application: WebApplication):
                 payload = json.loads(self.rfile.read(length))
                 if not isinstance(payload, dict):
                     raise ValueError("request JSON must be an object")
-                response = execute_sweep_request(application, payload)
+                response = (
+                    execute_sweep_request(application, payload)
+                    if self.path == "/api/sweep"
+                    else execute_operating_point_request(application, payload)
+                )
             except (ValueError, json.JSONDecodeError) as exc:
                 self._send_json(400, {"error": type(exc).__name__, "message": str(exc)})
                 return
