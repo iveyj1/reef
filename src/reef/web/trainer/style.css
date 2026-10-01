@@ -264,9 +264,9 @@ input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--acce
 /* ------------------------------------------------------------ charge */
 .charge-total { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.8rem; flex-wrap: wrap; }
 .charge-total .big { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.charge-row { display: grid; grid-template-columns: 7.5rem 1fr 5rem; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; font-size: 0.84rem; }
+.charge-row { display: grid; grid-template-columns: 7.5rem 1fr 5rem; align-items: start; gap: 0.5rem; margin-bottom: 0.45rem; font-size: 0.84rem; }
 .charge-label { color: var(--text-2); }
-.charge-bar { display: flex; gap: 2px; height: 14px; }
+.charge-bar { display: flex; gap: 2px; height: 14px; margin-top: 0.2rem; }
 .seg { display: block; height: 100%; border-radius: 0; }
 .seg:first-child { border-top-left-radius: 2px; border-bottom-left-radius: 2px; }
 .seg:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
@@ -274,7 +274,8 @@ input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--acce
 .seg.ph-two, .key.ph-two { background: var(--two); }
 .seg.ph-vapor, .key.ph-vapor { background: var(--vapor); }
 .charge-value { text-align: right; font-variant-numeric: tabular-nums; }
-.charge-value .delta { display: block; }
+.charge-value .delta { display: block; line-height: 1.2; }
+.invisible { visibility: hidden; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; font-size: 0.78rem; color: var(--text-2); margin-top: 0.6rem; }
 .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }

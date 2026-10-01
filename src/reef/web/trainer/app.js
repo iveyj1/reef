@@ -326,7 +326,7 @@ function renderTiles(result, baseline, compareLabel) {
   $("#tiles").innerHTML = TILES.map(
     ([key, label, kind]) => `<div class="tile"><div class="tile-label">${label}</div>
       <div class="tile-value">${r ? fmt(state.units, kind, r[key]) : "—"}</div>
-      ${r && b ? deltaText(kind, r[key], b[key], compareLabel) : ""}</div>`,
+      ${(r && b && deltaText(kind, r[key], b[key], compareLabel)) || `<span class="delta">&nbsp;</span>`}</div>`,
   ).join("");
 }
 

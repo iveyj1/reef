@@ -195,12 +195,15 @@ export function chargeBars(el, result, baseline, system) {
       const w = (100 * regions[key]) / maxTotal;
       if (w > 0.05) segs += `<span class="seg ${cls[kind]}" style="width:${w.toFixed(2)}%" title="${key.replace(/_/g, " ")}: ${fmt(system, "mass", regions[key])}"></span>`;
     });
-    let delta = "";
+    // The delta line is always present (blank when there is nothing to
+    // compare) so the card keeps a constant height as faults come and go.
+    let deltaText = "&nbsp;";
     if (baseline && baseline !== result) {
       const b = component.parts.reduce((sum, [k]) => sum + baseline.charge.regions_kg[k], 0);
       const d = value(system, "mass", totals[i]) - value(system, "mass", b);
-      if (Math.abs(d) >= 0.01) delta = `<span class="delta">${d > 0 ? "+" : "−"}${number(Math.abs(d), 2)}</span>`;
+      if (Math.abs(d) >= 0.01) deltaText = `${d > 0 ? "+" : "−"}${number(Math.abs(d), 2)}`;
     }
+    const delta = `<span class="delta">${deltaText}</span>`;
     rows += `<div class="charge-row"><div class="charge-label">${component.label}</div>
       <div class="charge-bar">${segs}</div>
       <div class="charge-value">${fmt(system, "mass", totals[i])}${delta}</div></div>`;
@@ -209,5 +212,5 @@ export function chargeBars(el, result, baseline, system) {
       <span class="muted">${number(pct, 0)}% of nominal ${fmt(system, "mass", nominal)}</span></div>
     ${rows}
     <div class="legend"><span><i class="key ph-liquid"></i>Liquid</span><span><i class="key ph-two"></i>Two-phase</span><span><i class="key ph-vapor"></i>Vapor</span>
-    ${baseline && baseline !== result ? `<span class="muted">± vs no fault</span>` : ""}</div>`;
+    <span class="muted ${baseline && baseline !== result ? "" : "invisible"}">± vs no fault</span></div>`;
 }
