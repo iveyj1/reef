@@ -267,3 +267,31 @@ Goal: provide an honest simulation and what-if interface for ambient and paramet
 - Acquire a complete matched residential AC dataset before predictive validation claims.
 - Add mass-airflow, humidity alternatives, and atmospheric-pressure support.
 - Add valve-limited superheat regimes after the regulating root is verified.
+
+## Educational trainer epic
+
+Goal: a technician-facing trainer that shows trends from conditions and faults, including refrigerant distribution and the order in which symptoms appear. Design: `docs/design_edu_trainer.md`. Fidelity: `docs/fidelity_register.md`.
+
+### [done] Slice 31: charge-coupled R-410A educational model
+
+- Added `reef.edu`: fast R-410A properties, zoned condenser/evaporator, TXV and piston, Zivi inventory.
+- Solved condensing temperature from charge; subcooling and superheat are outputs.
+- Calibrated metering size and nominal charge at the design point.
+- Added a fault registry with expected symptom signatures; key symptoms regression-tested.
+- Added a fidelity register as one JSON source with generated Markdown.
+
+### [done] Slice 32: timeline service
+
+- Added interpolated and quasi-steady event timelines with warm starts.
+- Added a thread-safe trainer facade with caching.
+
+### [next] Slice 33: trainer web UI
+
+- Separate `reef-trainer` server and UI: conditions, fault severities, schematic with refrigerant zones, gauges, readings vs no-fault baseline, charge distribution, P–h, timeline strip charts with playback, help drawer.
+
+### [later] Trainer follow-ups
+
+- Quiz mode using the fault registry: hidden fault, readings only, diagnosis, explanation from signature.
+- Lumped thermal/refrigerant lags (T2) for sudden events.
+- Line-set length and outdoor-unit size controls.
+- Compare fault trends against digitized NIST R-410A single-fault data.

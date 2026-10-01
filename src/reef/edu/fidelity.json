@@ -1,0 +1,182 @@
+[
+  {
+    "id": "tiers",
+    "title": "How to read fidelity tiers",
+    "tier": "-",
+    "summary": "Each model element is graded so you know how far to trust it.",
+    "represents": "A: standard engineering method; direction and rough size of change are dependable. B: simplified but physically grounded; direction dependable, size approximate. C: illustrative; chosen to show plausible behaviour, treat as qualitative.",
+    "good_for": [],
+    "compromises": ["The trainer is built to show trends and cause-and-effect, not to predict a particular unit's numbers."],
+    "topics": ["overview"]
+  },
+  {
+    "id": "system",
+    "title": "The modelled system",
+    "tier": "B",
+    "summary": "A representative 3-ton R-410A split air conditioner with a 15 ft line set and no receiver.",
+    "represents": "Fixed-speed scroll compressor, outdoor condenser, liquid line, TXV or piston, indoor evaporator, suction line. Component sizes are typical values, not one product. At the design point (95 °F outdoor, 80 °F / 67 °F wet bulb indoor) the system makes about 2.9 tons with 45 °F evaporating and 113 °F condensing.",
+    "good_for": ["Typical pressures, temperatures, superheat and subcooling for a healthy system", "Comparing TXV and piston behaviour on the same hardware"],
+    "compromises": ["No accumulator, receiver, crankcase heater, or oil", "No pressure drop in lines or coils", "Single refrigerant circuit; no distributor maldistribution"],
+    "topics": ["overview", "schematic"]
+  },
+  {
+    "id": "refrigerant",
+    "title": "Refrigerant properties (R-410A)",
+    "tier": "A",
+    "summary": "CoolProp reference equation of state for R-410A treated as a pseudo-pure fluid.",
+    "represents": "Pressures, temperatures, enthalpies and densities from the Lemmon pseudo-pure R-410A formulation. Superheat uses the dew temperature and subcooling the bubble temperature, as on a PT chart; for R-410A the two differ by about 0.2 °F.",
+    "good_for": ["Pressure-temperature relationships", "Densities used for charge distribution"],
+    "compromises": ["Inside the dome, temperature is interpolated linearly between bubble and dew; negligible for R-410A"],
+    "topics": ["gauges", "ph"]
+  },
+  {
+    "id": "compressor",
+    "title": "Compressor",
+    "tier": "B",
+    "summary": "Fixed displacement with a clearance-volume volumetric efficiency and a constant isentropic efficiency.",
+    "represents": "Mass flow = volumetric efficiency × displacement × suction density. Volumetric efficiency falls as compression ratio rises. Discharge enthalpy follows from a constant 70 % isentropic efficiency; current is electrical power / (230 V × 0.92 power factor).",
+    "good_for": ["Lower suction pressure → less mass flow → less capacity", "Higher head pressure → more amps and higher discharge temperature", "Valve leakage (pumping loss) symptoms"],
+    "compromises": ["Real scroll efficiencies vary with operating point", "No motor heat into suction gas, no shell heat loss", "If liquid floods back, the model compresses the wet mixture without damage or slugging"],
+    "topics": ["schematic", "faults"]
+  },
+  {
+    "id": "condenser",
+    "title": "Condenser zones",
+    "tier": "B",
+    "summary": "Three-zone (desuperheat, condensing, subcooling) coil; each zone gets the share of the coil it needs, and the subcooling zone gets what is left.",
+    "represents": "Each zone is treated as a cross-flow heat exchanger receiving outdoor air in proportion to its area. Single-phase zones transfer heat less well per unit area than condensing zones (factors 0.6 vapour, 0.8 liquid). If condensing needs more than the remaining coil, refrigerant leaves two-phase.",
+    "good_for": ["How subcooling grows when liquid backs up (overcharge, restriction)", "How subcooling collapses and the condenser outlet goes two-phase with undercharge", "Head pressure response to outdoor temperature and airflow"],
+    "compromises": ["Air passes zones in parallel; real coils have rows in series", "Zone conductance factors are representative, not measured", "No condenser pressure drop"],
+    "topics": ["schematic", "charge"]
+  },
+  {
+    "id": "evaporator",
+    "title": "Evaporator zones and wet coil",
+    "tier": "B",
+    "summary": "Two-zone (boiling, superheating) coil with an enthalpy-based wet-coil model.",
+    "represents": "The boiling zone is driven by the larger of the dry temperature difference or the moist-air enthalpy difference to saturated air at refrigerant temperature (Braun-style enthalpy method, half of the resistance on the refrigerant/fin side). The superheat zone uses the remaining area. If boiling needs the whole coil, liquid leaves the evaporator (floodback). Supply air is found with the apparatus-dewpoint / bypass-factor method.",
+    "good_for": ["Evaporator TD, superheat and temperature split trends", "Latent vs sensible split with indoor humidity", "Floodback with low airflow on piston systems"],
+    "compromises": ["No frost build-up: below-freezing coils are flagged, not modelled", "Partially wet coils are treated as fully wet or fully dry", "Single circuit; real coils feed several circuits unevenly"],
+    "topics": ["schematic", "air"]
+  },
+  {
+    "id": "airflow",
+    "title": "Airflow effects",
+    "tier": "B",
+    "summary": "Changing airflow changes both the air heat capacity and the coil UA (UA ∝ airflow^0.6).",
+    "represents": "Air-side heat transfer dominates finned coils, and the air-side coefficient scales roughly with velocity to the 0.6 power.",
+    "good_for": ["Dirty filter / dirty coil / failing fan trends"],
+    "compromises": ["Fan curves and duct static pressure are not modelled; faults set airflow directly"],
+    "topics": ["faults"]
+  },
+  {
+    "id": "txv",
+    "title": "TXV",
+    "tier": "C",
+    "summary": "Proportional valve: 70 % open at the superheat setpoint, full stroke over a 4 K (7 °F) band.",
+    "represents": "Flow = opening × port area × √(2 ρ ΔP) with the inlet density of whatever enters the valve. The port is sized so the design point needs 70 % opening. The bulb reads the evaporator outlet superheat plus any bulb fault offset.",
+    "good_for": ["Superheat held near setpoint across load and charge changes", "Valve going wide open, then superheat rising, as charge leaks out", "Power-head failure and loose-bulb symptoms"],
+    "compromises": ["No bulb thermal lag, hunting, or external equaliser", "Flash gas reduces valve capacity only through lower inlet density", "Before the valve goes wide open, the model shows suction pressure creeping up slightly with flash gas; field data more often shows a small fall (distributor maldistribution is not modelled)"],
+    "topics": ["schematic", "faults"]
+  },
+  {
+    "id": "piston",
+    "title": "Piston (fixed orifice)",
+    "tier": "C",
+    "summary": "Fixed orifice sized at the design point; flow = area × √(2 ρ ΔP).",
+    "represents": "Flow rises with head pressure and liquid density and falls with flash gas. Superheat floats with load and outdoor temperature, which is why piston systems are charged by superheat.",
+    "good_for": ["Superheat rising with indoor load and falling with outdoor temperature", "Overcharge and low airflow causing floodback", "Undercharge starving the evaporator"],
+    "compromises": ["Real short-tube orifices choke, so their flow barely depends on suction pressure; this one does not choke", "Magnitudes of superheat change are approximate"],
+    "topics": ["schematic", "faults"]
+  },
+  {
+    "id": "charge",
+    "title": "Charge and refrigerant distribution",
+    "tier": "B",
+    "summary": "The operating point is solved so the refrigerant held in every zone and line adds up to the charge in the system.",
+    "represents": "Condensing temperature is adjusted until modelled inventory equals the charge. Subcooling is therefore an output: adding charge backs liquid up in the condenser; removing it empties the condenser first, then flash gas reaches the metering device. Nominal charge is whatever gives the design subcooling and superheat at the design point.",
+    "good_for": ["Where refrigerant sits and how it moves with conditions and faults", "The order of symptoms during a leak"],
+    "compromises": ["Absolute charge (about 5 lb) depends on assumed coil and line volumes", "No refrigerant dissolved in oil", "No accumulator or receiver to buffer charge"],
+    "topics": ["charge", "timeline"]
+  },
+  {
+    "id": "void_fraction",
+    "title": "Two-phase density (void fraction)",
+    "tier": "B",
+    "summary": "Zivi slip void fraction averaged along each two-phase zone.",
+    "represents": "Vapour moves faster than liquid in two-phase flow, so more liquid is held than a well-mixed (homogeneous) model predicts. Quality is assumed to vary linearly along each zone.",
+    "good_for": ["Realistic share of charge held in the condenser vs evaporator"],
+    "compromises": ["Zivi is one of several correlations; others can shift zone masses by 10-30 %"],
+    "topics": ["charge"]
+  },
+  {
+    "id": "lines",
+    "title": "Line set and compressor volumes",
+    "tier": "B",
+    "summary": "15 ft of 3/8 in liquid line, 7/8 in suction line, plus discharge line and compressor shell gas.",
+    "represents": "Each volume holds refrigerant at its line state. The liquid line holds about 10 % of the charge, so flash gas in the liquid line removes a noticeable amount of mass from the high side.",
+    "good_for": ["Why long line sets need added charge", "Liquid-line flashing with restrictions or low charge"],
+    "compromises": ["No line heat gain/loss or pressure drop", "No line-length adjustment in the UI yet"],
+    "topics": ["charge"]
+  },
+  {
+    "id": "restriction",
+    "title": "Liquid-line restriction",
+    "tier": "C",
+    "summary": "A pressure drop at the condenser outlet (e.g. filter drier) proportional to flow squared.",
+    "represents": "Liquid downstream of the restriction can flash, lowering density at the metering device. Subcooling is measured upstream at the condenser outlet; the temperature drop across the restriction appears as a lower liquid temperature at the metering device.",
+    "good_for": ["High subcooling + high superheat + low suction signature", "Temperature drop across a plugged drier"],
+    "compromises": ["Restriction location is fixed", "No sweating/frosting of the drier"],
+    "topics": ["faults"]
+  },
+  {
+    "id": "noncondensables",
+    "title": "Non-condensables",
+    "tier": "C",
+    "summary": "Air adds partial pressure to the condenser and blankets some of its surface.",
+    "represents": "The compressor and head gauge see refrigerant saturation pressure plus air partial pressure. Condenser UA is reduced by 1 / (1 + p_air / 400 kPa). Subcooling calculated from the gauge reads high because the gauge pressure no longer matches the refrigerant saturation temperature.",
+    "good_for": ["High head pressure with high apparent subcooling"],
+    "compromises": ["Air does not move, dissolve, or collect at the condenser outlet as it does in practice", "Blanketing factor is illustrative"],
+    "topics": ["faults"]
+  },
+  {
+    "id": "faults",
+    "title": "Fault definitions and expected symptoms",
+    "tier": "C",
+    "summary": "Each fault turns a severity (0-100 %) into changes of model inputs. Expected symptoms come from common field-diagnostic guidance.",
+    "represents": "Severity maps are chosen so that 100 % is a clearly symptomatic but solvable fault. Key symptoms are regression-tested against the model; secondary symptoms may differ from the table in some conditions.",
+    "good_for": ["Comparing fault signatures side by side", "Seeing how TXV and piston systems disguise or reveal faults differently"],
+    "compromises": ["Severity scales are not calibrated to measured fault intensity", "Expected-symptom tables are teaching guidance, not data from one unit"],
+    "topics": ["faults"]
+  },
+  {
+    "id": "timeline_interpolate",
+    "title": "Timeline: interpolated",
+    "tier": "C",
+    "summary": "Solves only at the start and end of each event and draws straight lines between them.",
+    "represents": "A quick view of where the system ends up and how big the change is.",
+    "good_for": ["Fast before/after comparison"],
+    "compromises": ["Every reading changes at the same time and rate, which is not what happens: it cannot show which symptom appears first"],
+    "topics": ["timeline"]
+  },
+  {
+    "id": "timeline_quasi_steady",
+    "title": "Timeline: quasi-steady",
+    "tier": "B",
+    "summary": "Solves a full steady state at every time step as inputs ramp.",
+    "represents": "Correct for changes slower than the system settles (minutes), such as leaks and fouling. Because charge distribution is solved each step, the sequence of symptoms emerges: during a leak subcooling falls first, then flash gas reaches the metering device, and only then does the evaporator starve.",
+    "good_for": ["Order and timing of symptoms for slow faults", "Watching charge migrate between components"],
+    "compromises": ["No thermal mass or refrigerant-migration lag: sudden events (fan failure, start-up) jump straight to the new steady state", "The time axis is abstract; it is not minutes"],
+    "topics": ["timeline"]
+  },
+  {
+    "id": "not_modelled",
+    "title": "Not modelled",
+    "tier": "-",
+    "summary": "Things the trainer leaves out on purpose.",
+    "represents": "Start-up and shutdown transients, thermostat cycling, defrost and heating mode, frost growth, oil, compressor protection devices (only flagged), refrigerant pressure drops, multi-circuit distribution, variable-speed equipment.",
+    "good_for": [],
+    "compromises": [],
+    "topics": ["overview"]
+  }
+]
