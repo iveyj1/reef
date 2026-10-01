@@ -291,3 +291,17 @@ Appropriate v0.1 uses include cycle education, sensitivity studies, component si
 Do not use v0.1 alone for safety decisions, propane charge approval, regulatory ratings, final equipment design, compressor-envelope approval, actual charge diagnosis, transient controls, or field fault diagnosis. R290 is flammable; the simulator performs no safety-code or risk analysis.
 
 See `docs/v0_1_requirements_architecture_audit.md` for requirement conformance, architecture assessment, and release limitations.
+
+## Technician trainer
+
+`reef-trainer` (or `PYTHONPATH=src python -m reef.trainer_web`) serves a separate educational model on `http://127.0.0.1:8766/`. It does not use scenario files.
+
+1. Pick **TXV** or **Piston** and the unit system in the top bar.
+2. Move **Conditions** (outdoor, indoor, humidity) and **Faults** (0–100 % severity). The system re-solves automatically.
+3. Read the schematic: coil bars show how much of each coil holds vapor, two-phase, or liquid refrigerant; line colours show the phase in each line; warning chips flag flash gas, floodback, frost risk, and pressure-switch limits.
+4. Gauges show a grey tick at the no-fault reading; tiles and the readings table show the change against the same conditions without faults.
+5. **Where the refrigerant is** shows mass by component and how it moved.
+6. **Timeline**: choose a preset or add events (change a condition or fault severity to a value, starting at a time, over a ramp). *Quasi-steady* solves at every step (a few seconds) and shows the order in which symptoms appear; *Interpolated* is fast but moves every reading together. Hover or drag the charts, or press Play; the whole page follows the selected moment. *Back to live* returns to the sliders.
+7. **How it works** and the `?` buttons open fidelity notes; the `i` buttons open the fault guide with typical symptoms.
+
+The model is calibrated so the design point (95 °F outdoor, 80 °F/67 °F indoor) has 10 °F superheat and 10 °F subcooling (TXV) or 12 °F superheat and 8 °F subcooling (piston). Absolute numbers are representative; trends are the point. See `docs/fidelity_register.md`.

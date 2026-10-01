@@ -4,6 +4,16 @@ Reef v0.1 is a steady-state R290 vapor-compression residential air-conditioning 
 
 **Status:** exploratory and screening use. It is not a validated rating, safety, equipment-certification, or refrigerant-charge diagnostic tool.
 
+## Refrigeration technician trainer
+
+`reef-trainer` is an educational, trend-oriented simulator of a 3-ton R-410A split air conditioner (TXV or piston, no receiver). Charge is coupled to the operating point, so faults and conditions move refrigerant between components. The UI has adjustable conditions, fault severity sliders, a schematic showing refrigerant zones, manifold gauges, readings against a no-fault baseline, a P–h diagram, and an event timeline (interpolated or quasi-steady) with playback.
+
+```bash
+reef-trainer            # opens http://127.0.0.1:8766/
+```
+
+It is separate from the screening model below and is built for showing cause and effect, not for prediction. See [trainer design](docs/design_edu_trainer.md) and the [fidelity register](docs/fidelity_register.md).
+
 ## Quick start
 
 ```bash

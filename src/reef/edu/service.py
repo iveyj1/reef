@@ -75,6 +75,7 @@ class Trainer:
     def meta(self) -> dict[str, Any]:
         with self._lock:
             calibrations = {device: self.calibration(device).__dict__ for device in DESIGNS}
+            dome = self._dome()
         return {
             "refrigerant": self._fluid.name,
             "devices": {
@@ -97,7 +98,17 @@ class Trainer:
             "flags": FLAGS,
             "charge_regions": [{"key": k, "label": label} for k, label in CHARGE_REGIONS],
             "fidelity": load_fidelity_register(),
+            "dome": dome,
         }
+
+    def _dome(self, points: int = 40) -> list[dict[str, float]]:
+        low, high = 2.0e5, 0.97 * self._fluid.critical_pressure_pa
+        result = []
+        for i in range(points):
+            pressure = low * (high / low) ** (i / (points - 1))
+            sat = self._fluid.saturation(pressure)
+            result.append({"p": pressure, "hl": sat.liquid_enthalpy, "hv": sat.vapor_enthalpy})
+        return result
 
     def solve(self, device: str, conditions: dict[str, float], faults: dict[str, float]) -> dict[str, Any]:
         return self._solve_inputs(device, self._inputs(device, conditions, faults), None)

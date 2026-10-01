@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reef Trainer</title>
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>Reef Trainer</h1>
+      <p><span id="refrigerant">R-410A</span> split air conditioner · 3 ton · no receiver</p>
+    </div>
+  </div>
+  <div class="top-controls">
+    <div class="segmented" data-group="device" role="group" aria-label="Metering device">
+      <button data-value="txv" aria-pressed="true">TXV</button>
+      <button data-value="piston" aria-pressed="false">Piston</button>
+    </div>
+    <div class="segmented" data-group="units" role="group" aria-label="Units">
+      <button data-value="ip" aria-pressed="true">°F · psig</button>
+      <button data-value="si" aria-pressed="false">°C · kPa</button>
+    </div>
+    <button class="ghost-btn" id="help-open">How it works</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="column controls">
+    <section class="card">
+      <div class="card-head">
+        <h2>Conditions</h2>
+        <button class="link" id="reset-conditions">Design point</button>
+      </div>
+      <div id="conditions"></div>
+    </section>
+    <section class="card">
+      <div class="card-head">
+        <h2>Faults <span class="count" id="fault-count">none</span></h2>
+        <button class="link" id="clear-faults">Clear</button>
+      </div>
+      <div id="faults"></div>
+    </section>
+  </aside>
+
+  <section class="column center">
+    <section class="card">
+      <div class="card-head">
+        <h2>System</h2>
+        <div class="head-right">
+          <span id="status" class="status busy">Loading…</span>
+          <button class="link" id="back-to-live" hidden>Back to live</button>
+          <button class="icon-btn" data-help="schematic" aria-label="About the schematic">?</button>
+        </div>
+      </div>
+      <div id="flags" class="flags"></div>
+      <div id="schematic" class="schematic"></div>
+      <div class="legend schematic-legend"><span><i class="key ph-liquid"></i>Liquid</span><span><i class="key ph-two"></i>Two-phase</span><span><i class="key ph-vapor"></i>Vapor</span><span class="muted">Coil bars show how much of each coil each phase occupies</span></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Gauges &amp; key readings</h2><button class="icon-btn" data-help="gauges" aria-label="About the gauges">?</button></div>
+      <div class="gauge-row">
+        <div id="gauges" class="gauges"></div>
+        <div id="tiles" class="tiles"></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>All readings</h2></div>
+      <div id="readings" class="readings"></div>
+    </section>
+  </section>
+
+  <aside class="column side">
+    <section class="card">
+      <div class="card-head"><h2>Where the refrigerant is</h2><button class="icon-btn" data-help="charge" aria-label="About charge distribution">?</button></div>
+      <div id="charge"></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Pressure–enthalpy</h2><button class="icon-btn" data-help="ph" aria-label="About the P-h diagram">?</button></div>
+      <div id="ph"></div>
+    </section>
+  </aside>
+
+  <section class="card timeline">
+    <div class="card-head">
+      <h2>Timeline</h2>
+      <div class="head-right">
+        <div class="segmented small" data-group="mode" role="group" aria-label="Timeline mode">
+          <button data-value="quasi_steady" aria-pressed="true">Quasi-steady</button>
+          <button data-value="interpolate" aria-pressed="false">Interpolated</button>
+        </div>
+        <button class="icon-btn" data-help="timeline" aria-label="About the timeline">?</button>
+      </div>
+    </div>
+    <div class="event-tools">
+      <select id="presets" aria-label="Timeline presets"></select>
+      <button class="ghost-btn" id="add-event">Add event</button>
+      <button class="primary-btn" id="run-timeline">Run timeline</button>
+      <span id="timeline-status" class="muted"></span>
+    </div>
+    <div id="events" class="events"></div>
+    <div id="timeline-body" hidden>
+      <div class="scrubber">
+        <button class="ghost-btn" id="play">Play</button>
+        <input type="range" id="scrub" min="0" max="40" value="0" aria-label="Timeline position">
+        <span id="scrub-time" class="muted">t = 0</span>
+      </div>
+      <p class="muted small">Time is abstract. Drag or hover a chart to inspect that moment; the schematic, gauges and charge view follow.</p>
+      <div id="strips" class="strips"></div>
+    </div>
+  </section>
+</main>
+
+<div id="help" class="drawer" hidden role="dialog" aria-label="Help">
+  <div class="drawer-panel">
+    <button class="icon-btn drawer-close" id="help-close" aria-label="Close help">×</button>
+    <div id="help-body"></div>
+  </div>
+</div>
+</body>
+</html>

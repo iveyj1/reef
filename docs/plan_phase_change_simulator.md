@@ -285,13 +285,14 @@ Goal: a technician-facing trainer that shows trends from conditions and faults, 
 - Added interpolated and quasi-steady event timelines with warm starts.
 - Added a thread-safe trainer facade with caching.
 
-### [next] Slice 33: trainer web UI
+### [done] Slice 33: trainer web UI
 
-- Separate `reef-trainer` server and UI: conditions, fault severities, schematic with refrigerant zones, gauges, readings vs no-fault baseline, charge distribution, P–h, timeline strip charts with playback, help drawer.
+- Added a separate loopback `reef-trainer` server with meta, solve, and timeline endpoints.
+- Added a dependency-free ES-module UI: conditions, fault severities, zoned schematic, gauges, readings vs no-fault baseline, charge distribution, P–h, timeline strip charts with scrub/playback, fidelity/fault help drawer, °F·psig / °C·kPa, light/dark themes.
 
 ### [later] Trainer follow-ups
 
-- Quiz mode using the fault registry: hidden fault, readings only, diagnosis, explanation from signature.
+- `[next]` Quiz mode using the fault registry: hidden fault, readings only, diagnosis, explanation from signature.
 - Lumped thermal/refrigerant lags (T2) for sudden events.
 - Line-set length and outdoor-unit size controls.
 - Compare fault trends against digitized NIST R-410A single-fault data.
