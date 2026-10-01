@@ -16,9 +16,31 @@ const state = {
   frame: null,
   playing: null,
   mode: "quasi_steady",
+  layout: readPreference("reef-layout", "tabs"),
+  tab: readPreference("reef-tab", "system"),
   events: [],
   seq: 0,
 };
+
+function readPreference(key, fallback) {
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writePreference(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* storage unavailable: preference lasts for this page only */
+  }
+}
+
+// Charts draw at their container's pixel width; skip hidden ones and redraw
+// when they become visible or their size changes (window resize or zoom).
+const visible = (el) => el.offsetParent !== null && el.clientWidth > 0;
 
 const STRIPS = [
   ["suction_pressure_pa", "Suction pressure", "pressure"],
@@ -26,7 +48,6 @@ const STRIPS = [
   ["superheat_k", "Superheat", "delta"],
   ["subcooling_k", "Subcooling", "delta"],
   ["condenser_outlet_quality", "Condenser outlet vapor", "quality"],
-  ["indoor_delta_t_k", "Temperature split", "delta"],
   ["discharge_c", "Discharge temperature", "temperature"],
   ["compressor_current_a", "Compressor current", "current"],
   ["capacity_w", "Capacity", "capacity"],
@@ -208,8 +229,31 @@ function render() {
   renderTiles(result, baseline, view.compareLabel);
   renderReadings(result, baseline, view.compareLabel);
   chargeBars($("#charge"), result, baseline, state.units);
-  phChart($("#ph"), state.meta.dome, result, baseline, state.units);
-  if (state.timeline) renderStrips();
+  renderPh(result, baseline);
+  if (state.timeline && visible($("#strips"))) renderStrips();
+}
+
+function renderPh(result, baseline) {
+  if (visible($("#ph"))) phChart($("#ph"), state.meta.dome, result, baseline, state.units);
+}
+
+function applyLayout() {
+  const layout = $("#layout");
+  layout.dataset.layout = state.layout;
+  setSegmented("layout", state.layout);
+  $$(".tabs [role=tab]").forEach((tab) => {
+    const selected = tab.dataset.tab === state.tab;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  });
+  $$(".panel").forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === state.tab));
+}
+
+function setTab(tab) {
+  state.tab = tab;
+  writePreference("reef-tab", tab);
+  applyLayout();
+  if (state.meta) render();
 }
 
 function renderFlags(result) {
@@ -289,26 +333,33 @@ function renderReadings(result, baseline, compareLabel) {
   const r = result?.readings;
   const b = baseline?.readings;
   const showBase = b && baseline !== result;
-  let html = `<table><thead><tr><th>Reading</th><th class="num">Now</th>${showBase ? `<th class="num">${compareLabel}</th><th class="num">Change</th>` : ""}</tr></thead>`;
-  let group = null;
+  const groups = [];
   for (const item of state.meta.readings) {
-    if (item.group !== group) {
-      group = item.group;
-      html += `<tbody><tr class="group"><th colspan="${showBase ? 4 : 2}">${group}</th></tr>`;
-    }
-    const now = r ? r[item.key] : null;
-    let cells = `<td class="num">${fmt(state.units, item.kind, now)}</td>`;
-    if (showBase) {
-      const d = deltaValue(state.units, item.kind, now, b[item.key]);
-      const digits = item.kind === "temperature" || item.kind === "delta" ? 1 : conv(state.units, item.kind).digits;
-      const significant = d !== null && Math.abs(d) >= Math.max(0.5 * 10 ** -digits, Math.abs(conv(state.units, item.kind).to(b[item.key]) || 0) * 0.02);
-      const arrow = d === null ? "" : d > 0 ? "▲" : d < 0 ? "▼" : "";
-      cells += `<td class="num muted">${fmt(state.units, item.kind, b[item.key])}</td>
-        <td class="num change ${significant ? "sig" : ""}">${d === null || !significant ? "—" : `${arrow} ${number(Math.abs(d), digits)}`}</td>`;
-    }
-    html += `<tr><td>${item.label}</td>${cells}</tr>`;
+    if (!groups.length || groups[groups.length - 1].name !== item.group) groups.push({ name: item.group, items: [] });
+    groups[groups.length - 1].items.push(item);
   }
-  $("#readings").innerHTML = html + "</tbody></table>";
+  const head = `<thead><tr><th>Reading</th><th class="num">Now</th>${showBase ? `<th class="num">${compareLabel}</th><th class="num">Change</th>` : ""}</tr></thead>`;
+  $("#readings").innerHTML = groups
+    .map((group) => {
+      const rows = group.items
+        .map((item) => {
+          const now = r ? r[item.key] : null;
+          let cells = `<td class="num">${fmt(state.units, item.kind, now)}</td>`;
+          if (showBase) {
+            const c = conv(state.units, item.kind);
+            const d = deltaValue(state.units, item.kind, now, b[item.key]);
+            const digits = item.kind === "temperature" || item.kind === "delta" ? 1 : c.digits;
+            const significant = d !== null && Math.abs(d) >= Math.max(0.5 * 10 ** -digits, Math.abs(c.to(b[item.key]) || 0) * 0.02);
+            const arrow = d > 0 ? "▲" : "▼";
+            cells += `<td class="num muted">${fmt(state.units, item.kind, b[item.key])}</td>
+              <td class="num change ${significant ? "sig" : ""}">${significant ? `${arrow} ${number(Math.abs(d), digits)}` : "—"}</td>`;
+          }
+          return `<tr><td>${item.label}</td>${cells}</tr>`;
+        })
+        .join("");
+      return `<table><caption>${group.name}</caption>${head}<tbody>${rows}</tbody></table>`;
+    })
+    .join("");
 }
 
 // ------------------------------------------------------------------ timeline
@@ -526,6 +577,7 @@ function rebuildForUnits() {
 async function init() {
   state.meta = await api("/api/meta");
   $("#refrigerant").textContent = state.meta.refrigerant.replace("R410A", "R-410A");
+  applyLayout();
   resetConditions();
   buildConditions();
   buildFaults();
@@ -599,11 +651,48 @@ async function init() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeHelp();
   });
-  let resizeTimer = null;
-  window.addEventListener("resize", () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(render, 150);
+  $$("[data-group=layout] button").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.layout = b.dataset.value;
+      writePreference("reef-layout", state.layout);
+      applyLayout();
+      render();
+    }),
+  );
+  const tabs = $$(".tabs [role=tab]");
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => setTab(tab.dataset.tab));
+    tab.addEventListener("keydown", (e) => {
+      const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      setTab(next.dataset.tab);
+      next.focus();
+    });
   });
+  // Redraw pixel-sized charts when their container changes width (resize,
+  // zoom, tab or layout switch, scrollbar appearing).
+  const widths = new Map();
+  let redraw = null;
+  const observer = new ResizeObserver((entries) => {
+    let changed = false;
+    for (const entry of entries) {
+      const w = Math.round(entry.contentRect.width);
+      if (widths.get(entry.target) !== w) {
+        widths.set(entry.target, w);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    cancelAnimationFrame(redraw);
+    redraw = requestAnimationFrame(() => {
+      const view = currentView();
+      renderPh(view.result, view.baseline);
+      if (state.timeline && visible($("#strips"))) renderStrips();
+    });
+  });
+  observer.observe($("#ph"));
+  observer.observe($("#strips"));
   solveNow();
 }
 

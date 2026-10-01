@@ -25,12 +25,16 @@
       <button data-value="ip" aria-pressed="true">°F · psig</button>
       <button data-value="si" aria-pressed="false">°C · kPa</button>
     </div>
+    <div class="segmented" data-group="layout" role="group" aria-label="Layout">
+      <button data-value="tabs" aria-pressed="true">Tabs</button>
+      <button data-value="page" aria-pressed="false">One page</button>
+    </div>
     <button class="ghost-btn" id="help-open">How it works</button>
   </div>
 </header>
 
-<main class="layout">
-  <aside class="column controls">
+<main class="layout" id="layout" data-layout="tabs">
+  <aside class="controls">
     <section class="card">
       <div class="card-head">
         <h2>Conditions</h2>
@@ -47,71 +51,88 @@
     </section>
   </aside>
 
-  <section class="column center">
-    <section class="card">
-      <div class="card-head">
-        <h2>System</h2>
-        <div class="head-right">
+  <section class="main">
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-system" data-tab="system" aria-selected="true" aria-controls="panel-system">System</button>
+      <button role="tab" id="tab-readings" data-tab="readings" aria-selected="false" aria-controls="panel-readings">All readings</button>
+      <button role="tab" id="tab-timeline" data-tab="timeline" aria-selected="false" aria-controls="panel-timeline">Timeline</button>
+    </nav>
+
+    <section class="card gauge-card" aria-label="Gauges and key readings">
+      <div class="gauge-head">
+        <div class="head-left">
           <span id="status" class="status busy">Loading…</span>
           <button class="link" id="back-to-live" hidden>Back to live</button>
-          <button class="icon-btn" data-help="schematic" aria-label="About the schematic">?</button>
         </div>
+        <div id="flags" class="flags"></div>
+        <button class="icon-btn" data-help="gauges" aria-label="About the gauges">?</button>
       </div>
-      <div id="flags" class="flags"></div>
-      <div id="schematic" class="schematic"></div>
-      <div class="legend schematic-legend"><span><i class="key ph-liquid"></i>Liquid</span><span><i class="key ph-two"></i>Two-phase</span><span><i class="key ph-vapor"></i>Vapor</span><span class="muted">Coil bars show how much of each coil each phase occupies</span></div>
-    </section>
-    <section class="card">
-      <div class="card-head"><h2>Gauges &amp; key readings</h2><button class="icon-btn" data-help="gauges" aria-label="About the gauges">?</button></div>
       <div class="gauge-row">
         <div id="gauges" class="gauges"></div>
         <div id="tiles" class="tiles"></div>
       </div>
     </section>
-    <section class="card">
-      <div class="card-head"><h2>All readings</h2></div>
-      <div id="readings" class="readings"></div>
-    </section>
-  </section>
 
-  <aside class="column side">
-    <section class="card">
-      <div class="card-head"><h2>Where the refrigerant is</h2><button class="icon-btn" data-help="charge" aria-label="About charge distribution">?</button></div>
-      <div id="charge"></div>
-    </section>
-    <section class="card">
-      <div class="card-head"><h2>Pressure–enthalpy</h2><button class="icon-btn" data-help="ph" aria-label="About the P-h diagram">?</button></div>
-      <div id="ph"></div>
-    </section>
-  </aside>
-
-  <section class="card timeline">
-    <div class="card-head">
-      <h2>Timeline</h2>
-      <div class="head-right">
-        <div class="segmented small" data-group="mode" role="group" aria-label="Timeline mode">
-          <button data-value="quasi_steady" aria-pressed="true">Quasi-steady</button>
-          <button data-value="interpolate" aria-pressed="false">Interpolated</button>
+    <section class="panel" id="panel-system" data-panel="system" role="tabpanel" aria-labelledby="tab-system">
+      <div class="system-grid">
+        <section class="card schematic-card">
+          <div class="card-head">
+            <h2>System</h2>
+            <button class="icon-btn" data-help="schematic" aria-label="About the schematic">?</button>
+          </div>
+          <div id="schematic" class="schematic"></div>
+          <div class="legend schematic-legend"><span><i class="key ph-liquid"></i>Liquid</span><span><i class="key ph-two"></i>Two-phase</span><span><i class="key ph-vapor"></i>Vapor</span><span class="muted">Coil bars show how much of each coil each phase occupies</span></div>
+        </section>
+        <div class="side">
+          <section class="card">
+            <div class="card-head"><h2>Where the refrigerant is</h2><button class="icon-btn" data-help="charge" aria-label="About charge distribution">?</button></div>
+            <div id="charge"></div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Pressure–enthalpy</h2><button class="icon-btn" data-help="ph" aria-label="About the P-h diagram">?</button></div>
+            <div id="ph" class="ph"></div>
+          </section>
         </div>
-        <button class="icon-btn" data-help="timeline" aria-label="About the timeline">?</button>
       </div>
-    </div>
-    <div class="event-tools">
-      <select id="presets" aria-label="Timeline presets"></select>
-      <button class="ghost-btn" id="add-event">Add event</button>
-      <button class="primary-btn" id="run-timeline">Run timeline</button>
-      <span id="timeline-status" class="muted"></span>
-    </div>
-    <div id="events" class="events"></div>
-    <div id="timeline-body" hidden>
-      <div class="scrubber">
-        <button class="ghost-btn" id="play">Play</button>
-        <input type="range" id="scrub" min="0" max="40" value="0" aria-label="Timeline position">
-        <span id="scrub-time" class="muted">t = 0</span>
-      </div>
-      <p class="muted small">Time is abstract. Drag or hover a chart to inspect that moment; the schematic, gauges and charge view follow.</p>
-      <div id="strips" class="strips"></div>
-    </div>
+    </section>
+
+    <section class="panel" id="panel-readings" data-panel="readings" role="tabpanel" aria-labelledby="tab-readings">
+      <section class="card">
+        <div class="card-head"><h2>All readings</h2></div>
+        <div id="readings" class="readings"></div>
+      </section>
+    </section>
+
+    <section class="panel" id="panel-timeline" data-panel="timeline" role="tabpanel" aria-labelledby="tab-timeline">
+      <section class="card timeline">
+        <div class="card-head">
+          <h2>Timeline</h2>
+          <div class="head-right">
+            <div class="segmented small" data-group="mode" role="group" aria-label="Timeline mode">
+              <button data-value="quasi_steady" aria-pressed="true">Quasi-steady</button>
+              <button data-value="interpolate" aria-pressed="false">Interpolated</button>
+            </div>
+            <button class="icon-btn" data-help="timeline" aria-label="About the timeline">?</button>
+          </div>
+        </div>
+        <div class="event-tools">
+          <select id="presets" aria-label="Timeline presets"></select>
+          <button class="ghost-btn" id="add-event">Add event</button>
+          <button class="primary-btn" id="run-timeline">Run timeline</button>
+          <span id="timeline-status" class="muted"></span>
+        </div>
+        <div id="events" class="events"></div>
+        <div id="timeline-body" hidden>
+          <div class="scrubber">
+            <button class="ghost-btn" id="play">Play</button>
+            <input type="range" id="scrub" min="0" max="40" value="0" aria-label="Timeline position">
+            <span id="scrub-time" class="muted">t = 0</span>
+          </div>
+          <p class="muted small">Time is abstract. Drag or hover a chart to inspect that moment; gauges and the other tabs follow.</p>
+          <div id="strips" class="strips"></div>
+        </div>
+      </section>
+    </section>
   </section>
 </main>
 

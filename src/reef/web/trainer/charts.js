@@ -29,11 +29,13 @@ function decimalsFor(ticks) {
   return 3;
 }
 
+const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
 // ------------------------------------------------------------------ strip chart
 
 export function stripChart(el, { title, unit, times, values, cursor, events, onCursor, formatValue }) {
-  const width = Math.max(el.clientWidth, 240);
-  const height = 132;
+  const width = Math.max(el.clientWidth, 200);
+  const height = Math.round(7.5 * rem());
   const m = { l: 44, r: 12, t: 8, b: 22 };
   const finite = values.filter((v) => v !== null && Number.isFinite(v));
   const ticks = niceTicks(Math.min(...finite), Math.max(...finite));
@@ -106,8 +108,8 @@ export function stripChart(el, { title, unit, times, values, cursor, events, onC
 // ------------------------------------------------------------------ P–h diagram
 
 export function phChart(el, dome, current, baseline, system) {
-  const width = Math.max(el.clientWidth, 260);
-  const height = 230;
+  const width = Math.max(el.clientWidth, 220);
+  const height = Math.round(14 * rem());
   const m = { l: 48, r: 12, t: 10, b: 30 };
   const pressures = dome.map((d) => d.p);
   const pMin = Math.min(...pressures), pMax = Math.max(...pressures);

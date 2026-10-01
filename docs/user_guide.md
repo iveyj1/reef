@@ -296,7 +296,7 @@ See `docs/v0_1_requirements_architecture_audit.md` for requirement conformance, 
 
 `reef-trainer` (or `PYTHONPATH=src python -m reef.trainer_web`) serves a separate educational model on `http://127.0.0.1:8766/`. It does not use scenario files.
 
-1. Pick **TXV** or **Piston** and the unit system in the top bar.
+1. Pick **TXV** or **Piston**, the unit system, and the layout in the top bar. **Tabs** (default) puts System, All readings, and Timeline on separate tabs with the gauges, key readings, and alarm chips above every tab; **One page** stacks everything. The choice is remembered in the browser. Conditions and faults stay in the left column, which scrolls on its own.
 2. Move **Conditions** (outdoor, indoor, humidity) and **Faults** (0–100 % severity). The system re-solves automatically.
 3. Read the schematic: coil bars show how much of each coil holds vapor, two-phase, or liquid refrigerant; line colours show the phase in each line; warning chips flag flash gas, floodback, frost risk, and pressure-switch limits.
 4. Gauges show a grey tick at the no-fault reading; tiles and the readings table show the change against the same conditions without faults.
