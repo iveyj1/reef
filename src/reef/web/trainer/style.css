@@ -168,7 +168,7 @@ input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--acce
 .status.error { background: var(--error-bg); color: var(--error-ink); }
 .status.timeline { background: var(--surface-2); color: var(--accent); font-weight: 600; }
 .flags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.4rem; min-height: 1.6rem; }
-.chip { font-size: 0.78rem; padding: 0.2rem 0.6rem; border-radius: 999px; display: inline-flex; gap: 0.35rem; align-items: center; }
+.chip { font-size: 0.78rem; padding: 0.2rem 0.6rem; border-radius: 999px; display: inline-flex; gap: 0.35rem; align-items: center; white-space: nowrap; }
 .chip.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .chip.warn b { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 0.65rem; }
 .chip.calm { color: var(--muted); background: var(--surface-2); }
@@ -216,7 +216,16 @@ input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--acce
 
 /* ------------------------------------------------------------ gauges & tiles */
 .gauge-card { container-type: inline-size; padding: 0.7rem 1rem; }
-.gauge-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.3rem; }
+.gauge-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.3rem; flex-wrap: wrap; }
+.transport { display: inline-flex; align-items: center; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 2px; }
+.transport-time { font-size: 0.75rem; color: var(--text-2); font-variant-numeric: tabular-nums; padding: 0 0.4rem; white-space: nowrap; }
+.transport-time:empty { display: none; }
+.tp-btn { width: 1.75rem; height: 1.6rem; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); cursor: pointer; display: inline-grid; place-items: center; padding: 0; }
+.tp-btn svg { width: 0.95rem; height: 0.95rem; fill: currentColor; }
+.tp-btn svg.stroke { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tp-btn:hover:not(:disabled) { background: var(--surface); color: var(--text); }
+.tp-btn[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.tp-btn:disabled { opacity: 0.35; cursor: default; }
 .gauge-head .flags { flex: 1; justify-content: flex-start; margin: 0; min-height: 0; }
 .gauge-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-items: center; }
 @container (min-width: 46rem) { .gauge-row { grid-template-columns: auto minmax(0, 1fr); } }

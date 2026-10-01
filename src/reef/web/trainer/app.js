@@ -15,6 +15,7 @@ const state = {
   timeline: null,
   frame: null,
   playing: null,
+  loop: false,
   mode: "quasi_steady",
   layout: readPreference("reef-layout", "tabs"),
   tab: readPreference("reef-tab", "system"),
@@ -376,6 +377,7 @@ function eventKind(target) {
 }
 
 function renderEvents() {
+  if (state.meta) updateTransport();
   const host = $("#events");
   if (!state.events.length) {
     host.innerHTML = `<p class="muted">No events. Pick a preset or add one. Events start from the conditions and faults set above.</p>`;
@@ -414,7 +416,7 @@ function renderEvents() {
 
 async function runTimeline() {
   if (!state.events.length) return;
-  stopPlayback();
+  haltTimer();
   const button = $("#run-timeline");
   button.disabled = true;
   button.textContent = "Solving…";
@@ -439,6 +441,7 @@ async function runTimeline() {
   } finally {
     button.disabled = false;
     button.textContent = "Run timeline";
+    updateTransport();
   }
 }
 
@@ -478,29 +481,73 @@ function setFrame(index) {
   $("#scrub").value = index;
   $("#scrub-time").textContent = `t = ${number(state.timeline.times[index], 0)}`;
   render();
+  updateTransport();
 }
 
-function stopPlayback() {
+// ------------------------------------------------------------------ transport
+
+const FRAME_MS = 220;
+
+function haltTimer() {
   if (state.playing) clearInterval(state.playing);
   state.playing = null;
-  $("#play").textContent = "Play";
 }
 
-function togglePlayback() {
-  if (state.playing) return stopPlayback();
-  if (!state.timeline) return;
-  if (state.frame >= state.timeline.times.length - 1) setFrame(0);
-  $("#play").textContent = "Pause";
+async function play() {
+  if (state.playing) return;
+  if (!state.timeline) {
+    if (!state.events.length) return;
+    await runTimeline();
+    if (!state.timeline) return;
+  }
+  const last = state.timeline.times.length - 1;
+  if (state.frame === null || state.frame >= last) setFrame(0);
   state.playing = setInterval(() => {
-    if (state.frame >= state.timeline.times.length - 1) return stopPlayback();
-    setFrame(state.frame + 1);
-  }, 220);
+    if (state.frame < last) setFrame(state.frame + 1);
+    else if (state.loop) setFrame(0);
+    else pause();
+  }, FRAME_MS);
+  updateTransport();
+}
+
+function pause() {
+  haltTimer();
+  updateTransport();
+}
+
+function stop() {
+  haltTimer();
+  if (state.timeline) setFrame(0);
+  updateTransport();
+}
+
+function toggleLoop() {
+  state.loop = !state.loop;
+  updateTransport();
+}
+
+function updateTransport() {
+  const hasTimeline = Boolean(state.timeline);
+  const canPlay = hasTimeline || state.events.length > 0;
+  const playing = Boolean(state.playing);
+  const paused = !playing && hasTimeline && state.frame !== null && state.frame > 0;
+  const playBtn = $("#tp-play");
+  playBtn.disabled = !canPlay || playing;
+  playBtn.title = !canPlay ? "Add timeline events on the Timeline tab first" : hasTimeline ? "Play timeline" : "Run and play timeline";
+  playBtn.setAttribute("aria-pressed", String(playing));
+  $("#tp-pause").disabled = !playing;
+  $("#tp-pause").setAttribute("aria-pressed", String(paused));
+  $("#tp-stop").disabled = !hasTimeline || (!playing && state.frame === 0);
+  $("#tp-loop").setAttribute("aria-pressed", String(state.loop));
+  $("#transport-time").textContent =
+    hasTimeline && state.frame !== null ? `t ${number(state.timeline.times[state.frame], 0)} / ${number(state.timeline.horizon, 0)}` : "";
 }
 
 function backToLive() {
-  stopPlayback();
+  haltTimer();
   state.frame = null;
   render();
+  updateTransport();
 }
 
 // ------------------------------------------------------------------ help drawer
@@ -639,9 +686,12 @@ async function init() {
     renderEvents();
   });
   $("#run-timeline").addEventListener("click", runTimeline);
-  $("#play").addEventListener("click", togglePlayback);
+  $("#tp-play").addEventListener("click", play);
+  $("#tp-pause").addEventListener("click", pause);
+  $("#tp-stop").addEventListener("click", stop);
+  $("#tp-loop").addEventListener("click", toggleLoop);
   $("#scrub").addEventListener("input", (e) => {
-    stopPlayback();
+    haltTimer();
     setFrame(Number(e.target.value));
   });
   $("#back-to-live").addEventListener("click", backToLive);
