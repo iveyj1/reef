@@ -510,9 +510,12 @@ def report(ctx: Context, point: LoopPoint, inv: Inventory, charge_kg: float) -> 
             "capacity_w": capacity,
             "sensible_capacity_w": min(sensible, capacity),
             "latent_capacity_w": max(capacity - sensible, 0.0),
+            "sensible_heat_ratio": min(sensible, capacity) / capacity if capacity > 0 else None,
+            "condensate_kg_s": max(evap_air.dry_air_mass_flow_kg_s * (evap_air.inlet.humidity_ratio - supply.humidity_ratio), 0.0),
             "heat_rejection_w": point.cond.heat_w,
             "mass_flow_kg_s": m,
             "cop": capacity / point.comp.electrical_power_w,
+            "eer_compressor": capacity * 3.412142 / point.comp.electrical_power_w,
             "compression_ratio": point.comp.discharge.pressure_pa / p_e,
         },
         "air": {

@@ -1,6 +1,6 @@
 import { chargeBars, phChart, stripChart } from "./charts.js";
 import { renderGauge, renderSchematic } from "./schematic.js";
-import { conv, deltaValue, fmt, number, unitOf, value } from "./units.js";
+import { compact, conv, deltaValue, fmt, number, unitOf, value } from "./units.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -316,7 +316,7 @@ function deltaText(kind, now, base, compareLabel) {
   const digits = kind === "temperature" || kind === "delta" ? 1 : c.digits;
   const threshold = 0.5 * 10 ** -digits;
   if (Math.abs(d) < threshold) return `<span class="delta flat">no change vs ${compareLabel.toLowerCase()}</span>`;
-  const shown = kind === "capacity" && state.units === "ip" ? `${number(Math.abs(d) / 1000, 1)}k` : number(Math.abs(d), digits);
+  const shown = compact(c, Math.abs(d), digits);
   return `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${shown} vs ${compareLabel.toLowerCase()}</span>`;
 }
 
@@ -341,7 +341,7 @@ function renderReadings(result, baseline, compareLabel) {
   }
   const head = `<thead><tr><th>Reading</th><th class="num">Now</th>${showBase ? `<th class="num">${compareLabel}</th><th class="num">Change</th>` : ""}</tr></thead>`;
   $("#readings").innerHTML = groups
-    .map((group) => {
+    .map((group, index) => {
       const rows = group.items
         .map((item) => {
           const now = r ? r[item.key] : null;
@@ -353,12 +353,15 @@ function renderReadings(result, baseline, compareLabel) {
             const significant = d !== null && Math.abs(d) >= Math.max(0.5 * 10 ** -digits, Math.abs(c.to(b[item.key]) || 0) * 0.02);
             const arrow = d > 0 ? "▲" : "▼";
             cells += `<td class="num muted">${fmt(state.units, item.kind, b[item.key])}</td>
-              <td class="num change ${significant ? "sig" : ""}">${significant ? `${arrow} ${number(Math.abs(d), digits)}` : "—"}</td>`;
+              <td class="num change ${significant ? "sig" : ""}">${significant ? `${arrow} ${compact(c, Math.abs(d), digits)}` : "—"}</td>`;
           }
-          return `<tr><td>${item.label}</td>${cells}</tr>`;
+          return `<tr><td title="${item.label}">${item.label}</td>${cells}</tr>`;
         })
         .join("");
-      return `<table><caption>${group.name}</caption>${head}<tbody>${rows}</tbody></table>`;
+      // Fixed column widths keep tables aligned, so only the first table in
+      // each grid column needs the header row.
+      const cols = `<colgroup><col><col class="c-now">${showBase ? `<col class="c-base"><col class="c-change">` : ""}</colgroup>`;
+      return `<table>${cols}<caption>${group.name}</caption>${index < 2 ? head : ""}<tbody>${rows}</tbody></table>`;
     })
     .join("");
 }

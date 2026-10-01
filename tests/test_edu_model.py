@@ -3,6 +3,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
+from reef.edu.catalog import READING_KEYS
 from reef.edu.components import crossflow_effectiveness, dewpoint_from_rh, wet_bulb_c
 from reef.edu.faults import FAULTS, SIGNATURE_READINGS, apply_faults
 from reef.edu.inventory import two_phase_mean_density, zivi_void_fraction
@@ -97,6 +98,22 @@ class ChargeCoupledModelTests(unittest.TestCase):
             self.assertAlmostEqual(charge["modeled_total_kg"], charge["configured_kg"], delta=0.002)
             self.assertAlmostEqual(sum(result["zones"]["condenser"].values()), 1.0, places=9)
             self.assertAlmostEqual(sum(result["zones"]["evaporator"].values()), 1.0, places=9)
+
+    def test_readings_catalog_keys_present_and_energy_consistent(self):
+        for design in (TXV_DESIGN, PISTON_DESIGN):
+            readings = self.baselines[design.metering_device]["readings"]
+            self.assertTrue(set(READING_KEYS) <= set(readings))
+            capacity = readings["capacity_w"]
+            self.assertAlmostEqual(readings["sensible_capacity_w"] + readings["latent_capacity_w"], capacity, delta=1e-6 * capacity)
+            self.assertAlmostEqual(readings["sensible_heat_ratio"], readings["sensible_capacity_w"] / capacity)
+            # condensed water carries the latent load (latent heat of water near coil temperature)
+            self.assertGreater(readings["condensate_kg_s"], 0)
+            self.assertAlmostEqual(readings["condensate_kg_s"] * 2.47e6, readings["latent_capacity_w"], delta=0.06 * readings["latent_capacity_w"])
+            # condenser rejects capacity plus compressor work reaching the refrigerant
+            refrigerant_work = readings["compressor_power_w"] * design.motor_efficiency
+            self.assertAlmostEqual(readings["heat_rejection_w"], capacity + refrigerant_work, delta=0.01 * capacity)
+            self.assertAlmostEqual(readings["cop"], capacity / readings["compressor_power_w"])
+            self.assertAlmostEqual(readings["eer_compressor"], readings["cop"] * 3.412142, places=9)
 
     def test_subcooling_increases_with_charge(self):
         previous = None

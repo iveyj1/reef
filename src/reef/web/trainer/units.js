@@ -21,6 +21,7 @@ const converters = {
     ratio: { to: (x) => x, unit: "", digits: 2 },
     fraction: { to: (x) => x * 100, from: (p) => p / 100, unit: "%", digits: 0 },
     quality: { to: (x) => x * 100, unit: "%", digits: 0 },
+    water: { to: (kg) => kg * 3600 * 0.264172, unit: "gal/h", digits: 2 },
   },
   si: {
     pressure: { to: (pa) => (pa - ATM_PA) / 1000, unit: "kPa(g)", digits: 0 },
@@ -34,6 +35,7 @@ const converters = {
     ratio: { to: (x) => x, unit: "", digits: 2 },
     fraction: { to: (x) => x * 100, from: (p) => p / 100, unit: "%", digits: 0 },
     quality: { to: (x) => x * 100, unit: "%", digits: 0 },
+    water: { to: (kg) => kg * 3600, unit: "L/h", digits: 2 },
   },
 };
 
@@ -56,9 +58,14 @@ export function fmt(system, kind, si, { unit = true, digits } = {}) {
   const v = value(system, kind, si);
   if (v === null) return "—";
   let text;
-  if (c.compact && Math.abs(v) >= 10000) text = number(v / 1000, 1) + "k";
-  else text = number(v, digits ?? c.digits);
+  text = compact(c, v, digits ?? c.digits);
   return unit && c.unit ? `${text} ${c.unit}` : text;
+}
+
+// Large capacities read better as "34.2k"; used for values and changes alike.
+export function compact(c, v, digits) {
+  if (c.compact && Math.abs(v) >= 1000) return number(v / 1000, 1) + "k";
+  return number(v, digits);
 }
 
 export function unitOf(system, kind) {

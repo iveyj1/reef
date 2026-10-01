@@ -253,13 +253,18 @@ input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--acce
 
 /* ------------------------------------------------------------ readings */
 .readings table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-.readings th, .readings td { padding: 0.32rem 0.4rem; border-bottom: 1px solid var(--grid); text-align: left; }
+.readings table { table-layout: fixed; }
+.readings col.c-now { width: 6.2rem; }
+.readings col.c-base { width: 6.2rem; }
+.readings col.c-change { width: 4.6rem; }
+.readings th, .readings td { padding: 0.24rem 0.4rem; border-bottom: 1px solid var(--grid); text-align: left; }
+.readings td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .readings thead th { font-size: 0.75rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .readings .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .readings .change { color: var(--muted); }
 .readings .change.sig { color: var(--text); font-weight: 600; }
 .readings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 0.4rem 1.5rem; align-items: start; }
-.readings caption { text-align: left; font-size: 0.78rem; font-weight: 600; color: var(--text-2); padding: 0.6rem 0.4rem 0.25rem; }
+.readings caption { text-align: left; font-size: 0.78rem; font-weight: 600; color: var(--text-2); padding: 0.55rem 0.4rem 0.2rem; }
 
 /* ------------------------------------------------------------ charge */
 .charge-total { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.8rem; flex-wrap: wrap; }
