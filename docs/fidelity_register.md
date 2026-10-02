@@ -173,7 +173,7 @@ Compromises:
 
 Tier: **B**
 
-Condensing temperature is adjusted until modelled inventory equals the charge. Subcooling is therefore an output: adding charge backs liquid up in the condenser; removing it empties the condenser first, then flash gas reaches the metering device. Nominal charge is whatever gives the design subcooling and superheat at the design point.
+Condensing temperature is adjusted until modelled inventory equals the charge. Subcooling is therefore an output: adding charge backs liquid up in the condenser; removing it empties the condenser first, then flash gas reaches the metering device. Nominal charge is whatever gives the design subcooling and superheat at the design point. Refrigerant distribution splits the charge by pressure side (high side: condenser, liquid line, discharge line and compressor shell; low side: evaporator and suction line) and by phase, using the same void fraction to divide two-phase zones into liquid and vapor mass.
 
 Shows well:
 
@@ -185,6 +185,7 @@ Compromises:
 - Absolute charge (about 5 lb) depends on assumed coil and line volumes
 - No refrigerant dissolved in oil
 - No accumulator or receiver to buffer charge
+- The high/low split assumes a high-side compressor shell, as in most residential scrolls; the short line between metering device and evaporator is not counted
 
 ## Two-phase density (void fraction)
 

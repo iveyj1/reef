@@ -22,6 +22,7 @@ const converters = {
     fraction: { to: (x) => x * 100, from: (p) => p / 100, unit: "%", digits: 0 },
     quality: { to: (x) => x * 100, unit: "%", digits: 0 },
     water: { to: (kg) => kg * 3600 * 0.264172, unit: "gal/h", digits: 2 },
+    share: { to: (x) => x * 100, unit: "%", digits: 1 },
   },
   si: {
     pressure: { to: (pa) => (pa - ATM_PA) / 1000, unit: "kPa(g)", digits: 0 },
@@ -36,6 +37,7 @@ const converters = {
     fraction: { to: (x) => x * 100, from: (p) => p / 100, unit: "%", digits: 0 },
     quality: { to: (x) => x * 100, unit: "%", digits: 0 },
     water: { to: (kg) => kg * 3600, unit: "L/h", digits: 2 },
+    share: { to: (x) => x * 100, unit: "%", digits: 1 },
   },
 };
 

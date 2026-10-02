@@ -29,7 +29,7 @@ from .components import (
     txv_opening,
     wet_bulb_c,
 )
-from .inventory import two_phase_mean_density
+from .inventory import two_phase_mean_densities
 from .props import Fluid, State
 from .roots import BracketError, brent
 from .system import Calibration, OperatingInputs, SystemDesign, design_inputs
@@ -241,13 +241,31 @@ def _bracket_near(residual, guess: float | None, low: float, high: float, step: 
     return low, high, residual(low), residual(high)
 
 
+HIGH_SIDE_REGIONS = ("condenser_vapor", "condenser_two_phase", "condenser_liquid", "liquid_line", "compressor_and_discharge")
+LOW_SIDE_REGIONS = ("evaporator_two_phase", "evaporator_vapor", "suction_line")
+
+
 @dataclass(frozen=True)
 class Inventory:
-    regions_kg: dict[str, float]
+    phases_kg: dict[str, tuple[float, float]]  # region -> (liquid, vapor)
+
+    @property
+    def regions_kg(self) -> dict[str, float]:
+        return {region: liquid + vapor for region, (liquid, vapor) in self.phases_kg.items()}
 
     @property
     def total_kg(self) -> float:
-        return sum(self.regions_kg.values())
+        return sum(liquid + vapor for liquid, vapor in self.phases_kg.values())
+
+    def side_split(self) -> dict[str, dict[str, float]]:
+        """Liquid and vapor mass on each pressure side (compressor shell is high side)."""
+        split = {}
+        for side, regions in (("high_side", HIGH_SIDE_REGIONS), ("low_side", LOW_SIDE_REGIONS)):
+            split[side] = {
+                "liquid": sum(self.phases_kg[r][0] for r in regions),
+                "vapor": sum(self.phases_kg[r][1] for r in regions),
+            }
+        return split
 
 
 def inventory(ctx: Context, point: LoopPoint) -> Inventory:
@@ -263,25 +281,31 @@ def inventory(ctx: Context, point: LoopPoint) -> Inventory:
     outlet = point.condenser_outlet
     liquid_mean = 0.5 * (sat_c.liquid_density + outlet.density) if outlet.phase == "liquid" else sat_c.liquid_density
     superheat_mean = 0.5 * (sat_e.vapor_density + point.suction.density) if point.suction.phase == "vapor" else sat_e.vapor_density
-    regions = {
-        "condenser_vapor": cz["vapor"] * vc * 0.5 * (discharge.density + sat_c.vapor_density),
-        "condenser_two_phase": cz["two_phase"] * vc * two_phase_mean_density(sat_c, cx[0], cx[1]),
-        "condenser_liquid": cz["liquid"] * vc * liquid_mean,
-        "liquid_line": design.liquid_line_volume_m3 * _line_density(fluid, point.metering_inlet),
-        "evaporator_two_phase": ez["two_phase"] * ve * two_phase_mean_density(sat_e, ex[0], ex[1]),
-        "evaporator_vapor": ez["vapor"] * ve * superheat_mean,
-        "suction_line": design.suction_line_volume_m3 * _line_density(fluid, point.suction),
-        "compressor_and_discharge": (design.discharge_line_volume_m3 + design.compressor_shell_gas_volume_m3)
-        * point.comp.discharge.density,
+    cond_l, cond_v = two_phase_mean_densities(sat_c, cx[0], cx[1])
+    evap_l, evap_v = two_phase_mean_densities(sat_e, ex[0], ex[1])
+    phases = {
+        "condenser_vapor": (0.0, cz["vapor"] * vc * 0.5 * (discharge.density + sat_c.vapor_density)),
+        "condenser_two_phase": (cz["two_phase"] * vc * cond_l, cz["two_phase"] * vc * cond_v),
+        "condenser_liquid": (cz["liquid"] * vc * liquid_mean, 0.0),
+        "liquid_line": _line_phases(fluid, point.metering_inlet, design.liquid_line_volume_m3),
+        "evaporator_two_phase": (ez["two_phase"] * ve * evap_l, ez["two_phase"] * ve * evap_v),
+        "evaporator_vapor": (0.0, ez["vapor"] * ve * superheat_mean),
+        "suction_line": _line_phases(fluid, point.suction, design.suction_line_volume_m3),
+        "compressor_and_discharge": (
+            0.0,
+            (design.discharge_line_volume_m3 + design.compressor_shell_gas_volume_m3) * point.comp.discharge.density,
+        ),
     }
-    return Inventory(regions)
+    return Inventory(phases)
 
 
-def _line_density(fluid: Fluid, state: State) -> float:
+def _line_phases(fluid: Fluid, state: State, volume_m3: float) -> tuple[float, float]:
     if state.phase == "two_phase" and state.quality is not None:
-        sat = fluid.saturation(state.pressure_pa)
-        return two_phase_mean_density(sat, state.quality, state.quality)
-    return state.density
+        liquid, vapor = two_phase_mean_densities(fluid.saturation(state.pressure_pa), state.quality, state.quality)
+        return volume_m3 * liquid, volume_m3 * vapor
+    if state.phase == "liquid":
+        return volume_m3 * state.density, 0.0
+    return 0.0, volume_m3 * state.density
 
 
 # --------------------------------------------------------------------------- calibration
@@ -459,6 +483,8 @@ def report(ctx: Context, point: LoopPoint, inv: Inventory, charge_kg: float) -> 
         "evaporator_inlet": _state_dict(fluid, fluid.ph(p_e, point.condenser_outlet.enthalpy)),
     }
     measured_subcooling = sat_c.bubble_temperature_k - point.condenser_outlet.temperature_k
+    split = inv.side_split()
+    total_mass = inv.total_kg
     apparent_bubble_c = fluid.saturation(head_gauge_pa).bubble_temperature_k - 273.15
     return {
         "model": "charge_coupled_educational",
@@ -469,6 +495,8 @@ def report(ctx: Context, point: LoopPoint, inv: Inventory, charge_kg: float) -> 
             "configured_kg": charge_kg,
             "nominal_kg": ctx.calibration.nominal_charge_kg if ctx.calibration else None,
             "regions_kg": inv.regions_kg,
+            "phases_kg": {region: {"liquid": liquid, "vapor": vapor} for region, (liquid, vapor) in inv.phases_kg.items()},
+            "sides_kg": split,
             "modeled_total_kg": inv.total_kg,
         },
         "zones": {"condenser": point.cond.zones, "evaporator": point.evap.zones},
@@ -517,6 +545,12 @@ def report(ctx: Context, point: LoopPoint, inv: Inventory, charge_kg: float) -> 
             "cop": capacity / point.comp.electrical_power_w,
             "eer_compressor": capacity * 3.412142 / point.comp.electrical_power_w,
             "compression_ratio": point.comp.discharge.pressure_pa / p_e,
+            "high_side_liquid_share": split["high_side"]["liquid"] / total_mass,
+            "high_side_vapor_share": split["high_side"]["vapor"] / total_mass,
+            "high_side_share": sum(split["high_side"].values()) / total_mass,
+            "low_side_liquid_share": split["low_side"]["liquid"] / total_mass,
+            "low_side_vapor_share": split["low_side"]["vapor"] / total_mass,
+            "low_side_share": sum(split["low_side"].values()) / total_mass,
         },
         "air": {
             "supply_dewpoint_c": supply.dewpoint_c,

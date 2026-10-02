@@ -21,14 +21,20 @@ def zivi_void_fraction(quality: float, vapor_density: float, liquid_density: flo
     return 1.0 / (1.0 + (1.0 - quality) / quality * slip_term)
 
 
-def two_phase_mean_density(sat: Saturation, quality_a: float, quality_b: float) -> float:
+def two_phase_mean_densities(sat: Saturation, quality_a: float, quality_b: float) -> tuple[float, float]:
+    """Mean liquid and vapor mass per unit volume, (1 - α)ρl and αρv, along the zone."""
     low, high = sorted((min(max(quality_a, 0.0), 1.0), min(max(quality_b, 0.0), 1.0)))
     if high - low < 1e-9:
         alpha = zivi_void_fraction(low, sat.vapor_density, sat.liquid_density)
-        return alpha * sat.vapor_density + (1.0 - alpha) * sat.liquid_density
-    total = 0.0
+        return (1.0 - alpha) * sat.liquid_density, alpha * sat.vapor_density
+    liquid = vapor = 0.0
     for i in range(_POINTS):  # midpoint rule
         x = low + (i + 0.5) * (high - low) / _POINTS
         alpha = zivi_void_fraction(x, sat.vapor_density, sat.liquid_density)
-        total += alpha * sat.vapor_density + (1.0 - alpha) * sat.liquid_density
-    return total / _POINTS
+        liquid += (1.0 - alpha) * sat.liquid_density
+        vapor += alpha * sat.vapor_density
+    return liquid / _POINTS, vapor / _POINTS
+
+
+def two_phase_mean_density(sat: Saturation, quality_a: float, quality_b: float) -> float:
+    return sum(two_phase_mean_densities(sat, quality_a, quality_b))

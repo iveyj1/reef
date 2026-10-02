@@ -115,6 +115,30 @@ class ChargeCoupledModelTests(unittest.TestCase):
             self.assertAlmostEqual(readings["cop"], capacity / readings["compressor_power_w"])
             self.assertAlmostEqual(readings["eer_compressor"], readings["cop"] * 3.412142, places=9)
 
+    def test_liquid_vapor_split_is_consistent(self):
+        for device, result in self.baselines.items():
+            charge = result["charge"]
+            for region, phases in charge["phases_kg"].items():
+                self.assertGreaterEqual(phases["liquid"], 0.0)
+                self.assertGreaterEqual(phases["vapor"], 0.0)
+                self.assertAlmostEqual(phases["liquid"] + phases["vapor"], charge["regions_kg"][region], places=12)
+            sides = charge["sides_kg"]
+            side_total = sum(sum(side.values()) for side in sides.values())
+            self.assertAlmostEqual(side_total, charge["modeled_total_kg"], places=12)
+            r = result["readings"]
+            self.assertAlmostEqual(r["high_side_share"] + r["low_side_share"], 1.0, places=12)
+            self.assertAlmostEqual(r["high_side_liquid_share"] + r["high_side_vapor_share"], r["high_side_share"], places=12)
+            self.assertAlmostEqual(r["low_side_liquid_share"] + r["low_side_vapor_share"], r["low_side_share"], places=12)
+            # most charge sits in the condenser and liquid line, mostly as liquid
+            self.assertGreater(r["high_side_share"], 0.7)
+            self.assertGreater(r["high_side_liquid_share"], r["high_side_vapor_share"])
+
+    def test_leak_lowers_high_side_liquid_share(self):
+        calibration = self.calibrations["txv"]
+        healthy = self.baselines["txv"]["readings"]["high_side_liquid_share"]
+        leaked = solve(self.fluid, TXV_DESIGN, calibration, replace(design_inputs(TXV_DESIGN), charge_fraction=0.75))
+        self.assertLess(leaked["readings"]["high_side_liquid_share"], healthy - 0.05)
+
     def test_subcooling_increases_with_charge(self):
         previous = None
         for fraction in (0.95, 1.0, 1.1, 1.2):
