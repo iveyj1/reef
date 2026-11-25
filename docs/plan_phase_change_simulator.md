@@ -290,6 +290,13 @@ Goal: a technician-facing trainer that shows trends from conditions and faults, 
 - Added a separate loopback `reef-trainer` server with meta, solve, and timeline endpoints.
 - Added a dependency-free ES-module UI: conditions, fault severities, zoned schematic, gauges, readings vs no-fault baseline, charge distribution, P–h, timeline strip charts with scrub/playback, fidelity/fault help drawer, °F·psig / °C·kPa, light/dark themes.
 
+### [done] Slice 34: trainer schematic measurement labels
+
+- Labeled condenser and evaporator zone percentages as modeled coil area fractions.
+- Added pressure-derived condensing and evaporating saturation temperatures beside the coils.
+- Added subcooling at the condenser outlet and superheat at the evaporator/suction outlet.
+- Added tooltips distinguishing absolute saturation temperatures from temperature differences and bubble/dew references.
+
 ### [later] Trainer follow-ups
 
 - `[next]` Quiz mode using the fault registry: hidden fault, readings only, diagnosis, explanation from signature.

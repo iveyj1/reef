@@ -59,6 +59,12 @@ class TrainerWebTests(unittest.TestCase):
         for name in STATIC_TYPES:
             with urlopen(f"{self.base}/static/{name}", timeout=10) as response:
                 self.assertEqual(response.status, 200)
+        schematic = urlopen(self.base + "/static/schematic.js", timeout=10).read().decode()
+        self.assertEqual(schematic.count("Coil area fraction"), 2)
+        self.assertIn("Cond. sat.", schematic)
+        self.assertIn("Evap. sat.", schematic)
+        self.assertIn('"Subcool"', schematic)
+        self.assertIn('"Superheat"', schematic)
         meta = json.loads(urlopen(self.base + "/api/meta", timeout=60).read())
         self.assertEqual(meta["refrigerant"], "R410A")
         self.assertEqual(set(meta["devices"]), {"txv", "piston"})

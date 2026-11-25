@@ -15,10 +15,11 @@ function esc(text) {
   return String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 }
 
-function tag(x, y, label, value, anchor = "middle", extra = "") {
+function tag(x, y, label, value, anchor = "middle", extra = "", title = "") {
   const width = Math.max(64, (label.length + value.length) * 6.6 + 18);
   const left = anchor === "middle" ? x - width / 2 : anchor === "end" ? x - width : x;
   return `<g class="tag ${extra}" transform="translate(${left},${y - 11})">
+    ${title ? `<title>${esc(title)}</title>` : ""}
     <rect width="${width}" height="22" rx="11"/>
     <text x="10" y="15"><tspan class="tag-label">${esc(label)}</tspan> <tspan class="tag-value">${esc(value)}</tspan></text>
   </g>`;
@@ -100,15 +101,19 @@ export function renderSchematic(result, system, device, inputs) {
   // coils
   svg += coil(condX, coilY, condW, result.zones.condenser, COND_ORDER, -1);
   svg += `<text class="comp-label" x="${condX}" y="${coilY - 12}">Condenser</text>`;
-  svg += `<text class="caption" x="${condX + condW}" y="${coilY + 46}" text-anchor="end">${zoneCaption(result.zones.condenser, COND_ORDER)}</text>`;
+  svg += `<text class="sat-reading" x="${condX + condW}" y="${coilY - 12}" text-anchor="end">Cond. sat. ${T(r.condensing_c)}<title>Pressure-derived condensing saturation indication; bubble reference for blends.</title></text>`;
+  svg += `<text class="zone-note" x="${condX + condW}" y="${coilY + 43}" text-anchor="end">Coil area fraction</text>`;
+  svg += `<text class="caption" x="${condX + condW}" y="${coilY + 57}" text-anchor="end">${zoneCaption(result.zones.condenser, COND_ORDER)}</text>`;
   svg += coil(evapX, evapY, evapW, result.zones.evaporator, EVAP_ORDER, 1);
   svg += `<text class="comp-label" x="${evapX}" y="${evapY - 9}">Evaporator</text>`;
-  svg += `<text class="caption" x="${evapX}" y="${evapY + 46}">${zoneCaption(result.zones.evaporator, EVAP_ORDER)}</text>`;
+  svg += `<text class="sat-reading" x="${evapX + evapW}" y="${evapY - 9}" text-anchor="end">Evap. sat. ${T(r.evaporating_c)}<title>Evaporating saturation temperature; dew reference for blends.</title></text>`;
+  svg += `<text class="zone-note" x="${evapX}" y="${evapY + 43}">Coil area fraction</text>`;
+  svg += `<text class="caption" x="${evapX}" y="${evapY + 57}">${zoneCaption(result.zones.evaporator, EVAP_ORDER)}</text>`;
 
   // air streams
-  svg += `<text class="air" x="${condX}" y="${coilY + 72}">Outdoor air ${T(r.outdoor_air_c)} → ${T(r.condenser_leaving_air_c)}</text>`;
-  svg += `<text class="air" x="${evapX}" y="${evapY + 72}">Return ${T(r.return_air_c)} → supply ${T(r.supply_air_c)}</text>`;
-  svg += `<text class="air muted" x="${evapX}" y="${evapY + 90}">Split ${D(r.indoor_delta_t_k)} · ${result.air.coil_surface_state} coil</text>`;
+  svg += `<text class="air" x="${condX}" y="${coilY + 76}">Outdoor air ${T(r.outdoor_air_c)} → ${T(r.condenser_leaving_air_c)}</text>`;
+  svg += `<text class="air" x="${evapX}" y="${evapY + 79}">Return ${T(r.return_air_c)} → supply ${T(r.supply_air_c)}</text>`;
+  svg += `<text class="air muted" x="${evapX}" y="${evapY + 97}">Split ${D(r.indoor_delta_t_k)} · ${result.air.coil_surface_state} coil</text>`;
 
   // drier / restriction
   if (restricted) {
@@ -140,6 +145,8 @@ export function renderSchematic(result, system, device, inputs) {
   // temperature tags
   svg += tag(760, 236, "Discharge", T(r.discharge_c), "end");
   svg += tag(400, 82, "Liquid", T(r.liquid_line_c));
+  svg += tag(400, 146, "Subcool", D(r.subcooling_k), "middle", "", "Condensing saturation temperature minus liquid-line temperature. This is a temperature difference, not an absolute temperature.");
+  svg += tag(400, 298, "Superheat", D(r.superheat_k), "middle", "", "Suction temperature minus evaporating saturation temperature. This is a temperature difference, not an absolute temperature.");
   svg += tag(470, 326, "Suction", T(r.suction_line_c), "middle");
   if (restricted) svg += tag(200, 82, "After drier", T(r.metering_inlet_c), "middle", "warn");
   if (flash > 0.001) svg += tag(200, 136, "Flash gas", `${(flash * 100).toFixed(0)}% vapor`, "middle", "warn");
