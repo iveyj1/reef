@@ -65,6 +65,8 @@ class TrainerWebTests(unittest.TestCase):
         app = urlopen(self.base + "/static/app.js", timeout=10).read().decode()
         self.assertIn("toggleNormalView", app)
         self.assertIn('addEventListener("click", toggleNormalView)', app)
+        style = urlopen(self.base + "/static/style.css", timeout=10).read().decode()
+        self.assertIn(".gauge-head .head-left { flex: 0 0 16rem; min-width: 16rem; }", style)
         schematic = urlopen(self.base + "/static/schematic.js", timeout=10).read().decode()
         self.assertEqual(schematic.count("Coil area fraction"), 2)
         self.assertIn("Cond. sat.", schematic)

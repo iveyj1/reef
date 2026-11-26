@@ -11,6 +11,7 @@ Status: `[done]`
 - Faulted view retains existing no-fault comparison deltas.
 - Normal view suppresses comparison deltas because the displayed point is the comparison baseline itself.
 - Added explicit status text: `Faulted steady state` or `Normal · fault controls preserved`.
+- Reserved a fixed-width status area so changing that message does not move the switch.
 - Disabled switching during timeline frame viewing because timeline start is not necessarily a same-condition no-fault point.
 
 ## Interaction
