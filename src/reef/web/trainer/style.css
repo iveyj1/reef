@@ -161,6 +161,10 @@ input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--acce
 .fault-head output { font-variant-numeric: tabular-nums; font-size: 0.85rem; color: var(--text-2); min-width: 2.6rem; text-align: right; }
 .fault-note { display: none; font-size: 0.75rem; color: var(--muted); margin-top: 0.15rem; }
 .fault-row.active .fault-note { display: block; color: var(--warn-ink); }
+.charge-fault-scale { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--muted); font-size: 0.7rem; margin-top: 0.05rem; }
+.charge-fault-scale span:nth-child(2) { font-weight: 600; color: var(--text-2); }
+.charge-fault-row.undercharge { box-shadow: inset 3px 0 var(--low); }
+.charge-fault-row.overcharge { box-shadow: inset 3px 0 var(--high); }
 
 /* ------------------------------------------------------------ status */
 .status { font-size: 0.82rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }

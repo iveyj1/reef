@@ -114,10 +114,65 @@ function buildConditions() {
   }
 }
 
+const CHARGE_SNAP_PERCENT = 5;
+
+function buildChargeFaultControl(host) {
+  const undercharge = state.meta.faults.find((fault) => fault.id === "undercharge");
+  const overcharge = state.meta.faults.find((fault) => fault.id === "overcharge");
+  if (!undercharge?.devices.includes(state.device) || !overcharge?.devices.includes(state.device)) return;
+  const row = document.createElement("div");
+  row.className = "fault-row charge-fault-row";
+  row.innerHTML = `<div class="fault-head">
+      <span class="fault-label">Refrigerant charge condition</span>
+      <output></output>
+      <button class="icon-btn" title="About charge faults" aria-label="About undercharge and overcharge">i</button>
+    </div>
+    <input type="range" min="-100" max="100" step="5" value="0" aria-label="Refrigerant charge condition; left is undercharge, center is normal, right is overcharge">
+    <div class="charge-fault-scale"><span>Undercharge</span><span>Normal</span><span>Overcharge</span></div>
+    <div class="fault-note">Left: ${undercharge.severity_meaning}. Right: ${overcharge.severity_meaning}.</div>`;
+  const input = $("input", row);
+  const initial = state.faults.overcharge ? state.faults.overcharge * 100 : state.faults.undercharge ? -state.faults.undercharge * 100 : 0;
+  input.value = initial;
+  const sync = (percent) => {
+    const magnitude = Math.abs(percent);
+    $("output", row).textContent = percent < 0 ? `Under ${magnitude}%` : percent > 0 ? `Over ${magnitude}%` : "Normal";
+    row.classList.toggle("active", percent !== 0);
+    row.classList.toggle("undercharge", percent < 0);
+    row.classList.toggle("overcharge", percent > 0);
+  };
+  const apply = (rawPercent) => {
+    const percent = Math.abs(rawPercent) <= CHARGE_SNAP_PERCENT ? 0 : rawPercent;
+    input.value = percent;
+    delete state.faults.undercharge;
+    delete state.faults.overcharge;
+    if (percent < 0) state.faults.undercharge = Math.abs(percent) / 100;
+    if (percent > 0) state.faults.overcharge = percent / 100;
+    sync(percent);
+    updateFaultCount();
+    scheduleSolve();
+  };
+  input.addEventListener("input", () => apply(Number(input.value)));
+  input.addEventListener("keydown", (event) => {
+    if (Number(input.value) !== 0) return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      apply(-10);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      apply(10);
+    }
+  });
+  $(".icon-btn", row).addEventListener("click", () => openHelp("fault", "undercharge"));
+  sync(initial);
+  host.append(row);
+}
+
 function buildFaults() {
   const host = $("#faults");
   host.innerHTML = "";
+  buildChargeFaultControl(host);
   for (const fault of state.meta.faults) {
+    if (["undercharge", "overcharge"].includes(fault.id)) continue;
     if (!fault.devices.includes(state.device)) continue;
     const row = document.createElement("div");
     row.className = "fault-row";

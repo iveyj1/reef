@@ -304,6 +304,14 @@ Goal: a technician-facing trainer that shows trends from conditions and faults, 
 - Preserves all fault slider settings and requires no additional solve.
 - Disables the switch during timeline-frame viewing to avoid presenting the timeline start as a same-condition no-fault result.
 
+### [done] Slice 36: centered refrigerant-charge fault control
+
+- Replaced separate undercharge and overcharge sliders with one centered charge-condition slider.
+- Left selects undercharge severity, center is normal, and right selects overcharge severity.
+- Added a ±5 % center detent that snaps to zero and keyboard handling that can move out of the detent.
+- Guarantees that only one charge-direction fault is submitted by the live controls.
+- Kept undercharge/overcharge as separate timeline event targets for sequential service scenarios.
+
 ### [later] Trainer follow-ups
 
 - `[next]` Quiz mode using the fault registry: hidden fault, readings only, diagnosis, explanation from signature.
