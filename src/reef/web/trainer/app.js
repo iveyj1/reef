@@ -20,6 +20,7 @@ const state = {
   layout: readPreference("reef-layout", "tabs"),
   tab: readPreference("reef-tab", "system"),
   events: [],
+  showNormal: false,
   seq: 0,
 };
 
@@ -204,9 +205,41 @@ function currentView() {
       error: frame.ok ? null : frame.error,
       compareLabel: "Start",
       time: state.timeline.times[state.frame],
+      operatingMode: "timeline",
     };
   }
-  return { ...state.live, compareLabel: "No fault" };
+  if (state.showNormal) {
+    const hasFaults = Object.keys(state.faults).length > 0;
+    return {
+      result: hasFaults ? state.live.baseline : state.live.result,
+      baseline: null,
+      error: hasFaults ? state.live.baselineError : state.live.error,
+      baselineError: null,
+      compareLabel: "",
+      operatingMode: "normal",
+    };
+  }
+  return {
+    ...state.live,
+    compareLabel: "No fault",
+    operatingMode: Object.keys(state.faults).length ? "faulted" : "normal",
+  };
+}
+
+function updateNormalViewToggle() {
+  const button = $("#normal-view-toggle");
+  button.setAttribute("aria-checked", String(state.showNormal));
+  button.disabled = state.frame !== null;
+  button.title = button.disabled
+    ? "Return to the live operating point before switching faulted/normal view."
+    : "Switch the displayed system between the configured faults and the same conditions with no faults. Fault controls are preserved.";
+  $("#normal-view-label").textContent = state.showNormal ? "Normal" : "Faulted";
+}
+
+function toggleNormalView() {
+  if (state.frame !== null) return;
+  state.showNormal = !state.showNormal;
+  render();
 }
 
 function render() {
@@ -219,10 +252,17 @@ function render() {
   } else if (view.time !== undefined) {
     status.textContent = `Timeline t = ${number(view.time, 0)}`;
     status.className = "status timeline";
+  } else if (view.operatingMode === "normal" && state.showNormal) {
+    status.textContent = "Normal · fault controls preserved";
+    status.className = "status ok";
+  } else if (view.operatingMode === "faulted") {
+    status.textContent = "Faulted steady state";
+    status.className = "status ok";
   } else {
-    status.textContent = "Steady state";
+    status.textContent = "Steady state · no active faults";
     status.className = "status ok";
   }
+  updateNormalViewToggle();
   $("#back-to-live").hidden = view.time === undefined;
   renderFlags(result);
   $("#schematic").innerHTML = renderSchematic(result, state.units, state.device);
@@ -698,6 +738,7 @@ async function init() {
     setFrame(Number(e.target.value));
   });
   $("#back-to-live").addEventListener("click", backToLive);
+  $("#normal-view-toggle").addEventListener("click", toggleNormalView);
   $("#help-open").addEventListener("click", () => openHelp("topic", null));
   $$("[data-help]").forEach((b) => b.addEventListener("click", () => openHelp("topic", b.dataset.help)));
   $("#help-close").addEventListener("click", closeHelp);

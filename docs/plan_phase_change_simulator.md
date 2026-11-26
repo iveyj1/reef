@@ -297,6 +297,13 @@ Goal: a technician-facing trainer that shows trends from conditions and faults, 
 - Added subcooling at the condenser outlet and superheat at the evaporator/suction outlet.
 - Added tooltips distinguishing absolute saturation temperatures from temperature differences and bubble/dew references.
 
+### [done] Slice 35: faulted/normal trainer view switch
+
+- Added a native keyboard- and mouse-operable switch above the gauges.
+- Switches the complete live display between the configured fault result and its same-condition no-fault baseline.
+- Preserves all fault slider settings and requires no additional solve.
+- Disables the switch during timeline-frame viewing to avoid presenting the timeline start as a same-condition no-fault result.
+
 ### [later] Trainer follow-ups
 
 - `[next]` Quiz mode using the fault registry: hidden fault, readings only, diagnosis, explanation from signature.

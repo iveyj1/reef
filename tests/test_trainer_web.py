@@ -55,10 +55,16 @@ class TrainerWebTests(unittest.TestCase):
         with urlopen(self.base + "/", timeout=10) as response:
             page = response.read().decode()
             self.assertIn("Reef Trainer", page)
+            self.assertIn('id="normal-view-toggle"', page)
+            self.assertIn('role="switch"', page)
+            self.assertIn("Fault controls are preserved", page)
             self.assertIn("script-src 'self'", response.headers["Content-Security-Policy"])
         for name in STATIC_TYPES:
             with urlopen(f"{self.base}/static/{name}", timeout=10) as response:
                 self.assertEqual(response.status, 200)
+        app = urlopen(self.base + "/static/app.js", timeout=10).read().decode()
+        self.assertIn("toggleNormalView", app)
+        self.assertIn('addEventListener("click", toggleNormalView)', app)
         schematic = urlopen(self.base + "/static/schematic.js", timeout=10).read().decode()
         self.assertEqual(schematic.count("Coil area fraction"), 2)
         self.assertIn("Cond. sat.", schematic)
@@ -72,6 +78,7 @@ class TrainerWebTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as missing:
             urlopen(self.base + "/static/../edu/fidelity.json", timeout=10)
         self.assertEqual(missing.exception.code, 404)
+        missing.exception.close()
 
     def test_http_timeline_and_bad_json(self):
         result = self._post("/api/timeline", {
@@ -85,6 +92,7 @@ class TrainerWebTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as bad:
             urlopen(request, timeout=10)
         self.assertEqual(bad.exception.code, 400)
+        bad.exception.close()
 
 
 if __name__ == "__main__":
