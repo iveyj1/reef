@@ -1,0 +1,2 @@
+python -m pip install -e .
+reef-trainer --port 8766 
